@@ -150,6 +150,7 @@ a{color:var(--a);font-weight:700}
 .sh-pill.bad{box-shadow:0 0 0 1.5px var(--amb)}
 .sh-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle}
 .sh-hero{background:linear-gradient(135deg,rgba(10,132,255,.32),rgba(191,90,242,.26) 55%,rgba(250,126,30,.22)),var(--glass)}
+.sh-hrow.td{border-color:var(--g);box-shadow:0 0 0 1px var(--g)}
 .sh-day.td{border-color:var(--g);box-shadow:0 0 0 1px var(--g),var(--sh),var(--hi)}
 .sh-edit{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
 .sh-edit .row{margin:6px 0}
@@ -324,13 +325,13 @@ const TABS = [
   ['home','🏠','Σήμερα'],
   ['prod','📦','Προϊόντα'],
   ['debt','👥','Βερεσέ'],
-  ['cash','💰','Ταμείο'],
-  ['recv','🚚','Παραλαβές'],
-  ['needs','📝','Ελλείψεις'],
   ['shifts','🗓️','Βάρδιες'],
+  ['cash','💰','Ταμείο'],
   ['menu','☰','Μενού'],
 ];
-const MENU = [['z','🧮','Ζ ημέρας'], ['exp','🧾','Έξοδα'], ['fin','📊','Οικονομική εικόνα'], ['sup','🏭','Προμηθευτές'], ['tel','📞','Τηλέφωνα'], ['tasks','✅','Εργασίες'], ['allp','🗂️','Όλα τα προϊόντα'], ['updates','🆕','Ενημερώσεις'], ['social','💬','Social'], ['backup','⚙️','Ρυθμίσεις']];
+const MENU = [['recv','🚚','Παραλαβές'], ['needs','📝','Ελλείψεις'], ['z','🧮','Ζ ημέρας'], ['exp','🧾','Έξοδα'], ['fin','📊','Οικονομική εικόνα'], ['sup','🏭','Προμηθευτές'], ['tel','📞','Τηλέφωνα'], ['tasks','✅','Εργασίες'], ['allp','🗂️','Όλα τα προϊόντα'], ['updates','🆕','Ενημερώσεις'], ['social','💬','Social'], ['backup','⚙️','Ρυθμίσεις']];
+const MENU_PUB = ['social', 'updates', 'tasks', 'tel'];
+const menuVis = () => isAdmin() ? MENU : MENU.filter(m => MENU_PUB.includes(m[0]));
 const cur = () => MENU.some(m => m[0] === tab) ? 'menu' : tab;
 const UPDATES = [
   {v:'2.1', d:'2026-12-06', items:[
@@ -366,7 +367,7 @@ function vUpdates(){
   return `<h2 style="margin-bottom:8px">Ενημερώσεις</h2>` + UPDATES.map(u => `<div class="card"><div class="row"><h2>Έκδοση ${esc(u.v)}</h2><span class="badge">${dd(u.d)}</span></div><ul style="margin:8px 0 0;padding-left:20px">${u.items.map(i => `<li style="margin-bottom:6px">${esc(i)}</li>`).join('')}</ul></div>`).join('');
 }
 function vMenu(){
-  return `<h2 style="margin-bottom:10px">Μενού</h2>` + MENU.map(([k, i, l]) => `<button class="item row" data-tab="${k}" style="width:100%;min-height:56px;color:var(--ink);cursor:pointer;text-align:left"><span class="t">${i} ${l}</span><span class="muted">›</span></button>`).join('') + (AUTH && session ? `<button class="danger" data-act="logout" style="width:100%;margin-top:14px">Έξοδος (${esc(session.name)})</button>` : '');
+  return `<h2 style="margin-bottom:10px">Μενού</h2>` + menuVis().map(([k, i, l]) => `<button class="item row" data-tab="${k}" style="width:100%;min-height:56px;color:var(--ink);cursor:pointer;text-align:left"><span class="t">${i} ${l}</span><span class="muted">›</span></button>`).join('') + (AUTH && session ? `<button class="danger" data-act="logout" style="width:100%;margin-top:14px">Έξοδος (${esc(session.name)})</button>` : '');
 }
 
 /* ---------- Ελλείψεις ---------- */
@@ -603,6 +604,7 @@ function vHome(){
   const taskRow = taskItem;
   const late = r => r.age > OVERDUE_DAYS ? `<span class="badge bad">${r.age} ημ.</span>` : r.age ? `<span class="by">${r.age} ημ.</span>` : '';
   let h = `<div class="card"><div id="clock">${clockHtml()}</div><div id="wx" style="margin-top:10px">${wxHtml()}</div></div>`;
+  h += shHomeCard();
   const recent = [...S.posts].sort((a, b) => b.at - a.at).slice(0, 5);
   h += card('Social', postForm() + (recent.length ? recent.map(postRow).join('') : empty('Καμία ανάρτηση ακόμα.')), S.posts.length > 5 ? ['social', 'Δες περισσότερα'] : null);
   h += card('Εργασίες σήμερα', `${taskForm()}
@@ -906,7 +908,7 @@ const shCur = k => isAdmin() ? (shDraft(k) || shPub(k)) : shPub(k);
 /* εργαζόμενοι = μέλη της εφαρμογής + προφίλ βαρδιών */
 const shProf = id => {
   const p = S.shprof.find(x => x.id === id) || {}, L = s => String(s ?? '').split(',').filter(x => x !== '');
-  return {sh:p.sh === undefined ? Object.keys(SHT) : L(p.sh).filter(t => SHT[t]), unav:L(p.unav).map(Number), pref:L(p.pref).map(Number), on:p.on === undefined ? !isAdminName(memName(id)) : !!p.on};
+  return {sh:p.sh === undefined ? Object.keys(SHT) : L(p.sh).filter(t => SHT[t]), unav:L(p.unav).map(Number), pref:L(p.pref).map(Number), on:p.on === undefined ? true : !!p.on};
 };
 const shSetProf = (id, patch) => { let p = S.shprof.find(x => x.id === id); if(!p){ p = {id}; S.shprof.push(p); } Object.assign(p, patch); };
 const shE = id => { const m = S.members.find(x => x.id === id); return m ? {id, name:m.name, ...shProf(id)} : null; };
@@ -959,11 +961,18 @@ function shChk(k, d){
   return w;
 }
 
+const shOrder = o => Object.keys(o).sort((a, b) => (SHT[o[a]] ? shR(o[a])[0][0] : 99) - (SHT[o[b]] ? shR(o[b])[0][0] : 99) || (memName(a) || '').localeCompare(memName(b) || '', 'el'));
 /* ---------- Εμφάνιση ---------- */
 const shPill = (id, t, bad) => `<span class="sh-pill${bad ? ' bad' : ''}" style="--c:${shCol(id)}"><i></i>${esc(memName(id) || '—')} · ${SHT[t] ? shLab(t) : '—'}${bad ? ' ⚠' : ''}</span>`;
 const shStatus = k => { const w = shWeek(k) || {}; return isAdmin() && w.dr ? 'Πρόχειρο' : w.pub ? 'Δημοσιευμένο' : 'Κενό'; };
+function shHomeCard(){
+  const k = shMon(today()), p = shPub(k);
+  const rows = p ? [0, 1, 2, 3, 4, 5, 6].map(i => { const o = p[i] || {}, ids = shOrder(o), dt = shAdd(k, i);
+    return `<div class="item sh-hrow${dt === today() ? ' td' : ''}"><div class="t">${SHF[i]} <span class="muted">${shFd(dt)}</span></div><div class="sh-pills" style="margin-top:6px">${ids.length ? ids.map(id => shPill(id, o[id])).join('') : '<span class="muted">—</span>'}</div></div>`; }).join('') : empty('Δεν έχει δημοσιευτεί πρόγραμμα για αυτή την εβδομάδα.');
+  return `<div class="card"><h2>Πρόγραμμα εβδομάδας</h2><div class="muted" style="margin-bottom:8px">${shFd(k)} – ${shFd(shAdd(k, 6))}</div>${rows}<button class="ghost" data-act="jumpTab" data-id="shifts" style="width:100%;margin-top:4px">Όλες οι βάρδιες</button></div>`;
+}
 function shHero(){
-  const p = shPub(shMon(today())), o = p ? p[shDi(today())] || {} : {}, ids = Object.keys(o);
+  const p = shPub(shMon(today())), o = p ? p[shDi(today())] || {} : {}, ids = shOrder(o);
   return `<div class="card sh-hero"><div class="by" style="text-transform:capitalize">${new Date().toLocaleDateString('el-GR', {weekday:'long', day:'numeric', month:'long'})}</div><h2 style="margin:2px 0 10px">Σήμερα εργάζονται</h2><div class="sh-pills">${ids.length ? ids.map(id => shPill(id, o[id])).join('') : '<span class="muted">Καμία βάρδια</span>'}</div></div>`;
 }
 const shSeg = () => `<div class="tools">${[['w', 'Εβδομάδα'], ['m', 'Μήνας']].map(([k, l]) => `<button class="chip tg ${SH.md === k ? 'on' : ''}" data-sh="md" data-v="${k}">${l}</button>`).join('')}</div>`;
@@ -973,7 +982,7 @@ function shSum(d){
   return `<div style="overflow-x:auto"><table class="sh-tbl"><tr><th></th><th>Ημ.</th><th>Ώρες</th><th>Π</th><th>Α</th><th>ΣΠ</th><th>ΣΑ</th></tr>` + em.map(e => { const c = {M:0, A:0, SM:0, SA:0}; let n = 0, h = 0; d.forEach(o => { if(o[e.id] && SHT[o[e.id]]){ c[o[e.id]]++; n++; h += shHrs(o[e.id]); } }); return `<tr><td>${esc(e.name)}</td><td>${n}</td><td>${h}</td><td>${c.M}</td><td>${c.A}</td><td>${c.SM}</td><td>${c.SA}</td></tr>`; }).join('') + `</table></div>`;
 }
 function shDay(k, d, i, edit){
-  const o = d[i] || {}, ids = Object.keys(o), dt = shAdd(k, i), open = edit && SH.ed === i, g = shUnc(o);
+  const o = d[i] || {}, ids = shOrder(o), dt = shAdd(k, i), open = edit && SH.ed === i, g = shUnc(o);
   let list = shEmps(); if(open) ids.forEach(id => { if(!list.some(e => e.id === id)){ const e = shE(id); if(e) list.push(e); } });
   return `<div class="card sh-day${dt === today() ? ' td' : ''}"><div class="row"><div><div class="t">${SHF[i]} <span class="muted">${shFd(dt)}</span></div><div class="by">${ids.length ? ids.length + ' άτομα' : 'Κενή'}${g ? ' · ⚠ κενά ωραρίου' : ''}</div></div>${edit ? `<button class="chip sm" data-sh="ed" data-i="${i}" aria-label="Επεξεργασία ημέρας">✎</button>` : ''}</div>
   <div class="sh-pills" style="margin-top:8px">${ids.map(id => { const e = shE(id); return shPill(id, o[id], e && (e.unav.includes(i) || shBlocked(id, dt) || !e.sh.includes(o[id]))); }).join('')}</div>
@@ -1060,11 +1069,29 @@ function vShifts(){
 /* ---------- Ενέργειες ---------- */
 SHA.rename = async d => {
   if(!isAdmin()) return;
-  const m = S.members.find(x => x.id === d.id), cur = (m && m.name) || ((users || {})[d.id] || {}).name || '';
-  const v = await formModal('Όνομα εργαζομένου', [{name:'name', label:'Όνομα που εμφανίζεται (δεν αλλάζει το όνομα εισόδου)', required:1}], {name:cur}); if(!v || !v.name) return;
+  const m = S.members.find(x => x.id === d.id), u = (users || {})[d.id] || {}, cur = (m && m.name) || u.name || '';
+  const v = await formModal('Στοιχεία εργαζομένου', [
+    {name:'name', label:'Όνομα που εμφανίζεται στις βάρδιες', required:1},
+    {name:'login', label:'Όνομα χρήστη (για είσοδο)', required:1},
+    {name:'pass', label:'Νέος κωδικός (κενό = ίδιος)', type:'password'},
+    {name:'cur', label:'Τρέχων κωδικός (μόνο αν αλλάζεις όνομα χρήστη ή κωδικό)', type:'password'}], {name:cur, login:u.name || ''});
+  if(!v || !v.name) return;
+  const loginCh = v.login && normName(v.login) !== normName(u.name || ''), passCh = !!v.pass;
+  if(loginCh || passCh){
+    if(!v.cur) return toast('Βάλε τον τρέχοντα κωδικό του εργαζομένου');
+    if(loginCh && (v.login.length < 2 || hex(normName(v.login)).length > 60 || isAdminName(v.login))) return toast('Μη έγκυρο όνομα χρήστη');
+    if(passCh && v.pass.length < 4) return toast('Ο κωδικός θέλει 4+ χαρακτήρες');
+    try{
+      const r = await idp('signInWithPassword', {email:emailFor(u.name), password:v.cur + SALT});
+      if(r.error) return toast('Λάθος τρέχων κωδικός');
+      const body = {idToken:r.idToken}; if(loginCh) body.email = emailFor(v.login); if(passCh) body.password = v.pass + SALT;
+      const r2 = await idp('update', body);
+      if(r2.error) return toast(/EMAIL_EXISTS/.test(r2.error.message) ? 'Αυτό το όνομα χρήστη υπάρχει ήδη' : 'Δεν έγινε: ' + r2.error.message);
+      if(loginCh) await api('PATCH', '/users/' + d.id + '.json', {name:v.login});
+    }catch(e){ return toast('Δεν έγινε. Έλεγξε το internet'); }
+  }
   if(m) m.name = v.name; else S.members.push({id:d.id, name:v.name});
-  save(); render(); toast('Το όνομα άλλαξε');
-  try{ await api('PATCH', '/users/' + d.id + '.json', {name:v.name}); loadUsers(); }catch(e){}
+  save(); render(); toast('Αποθηκεύτηκε'); loadUsers();
 };
 SHA.view = d => { SH.v = d.v; SH.ed = -1; SH.es = ''; SH.prop = null; render(); };
 SHA.md = d => { SH.md = d.v; if(d.v === 'm') SH.mo = shAdd(SH.wk, 3).slice(0, 8) + '01'; render(); };
@@ -1134,8 +1161,9 @@ function render(){
   try{ localStorage.setItem('peripteros-nav', JSON.stringify({tab, needsView, prodView, allpF, supView, openSup, openDebtor, ptag})); }catch(e){}
   renderHeader();
   if(AUTH && !session){ $('#main').innerHTML = loginView(); $('#nav').innerHTML = ''; return; }
+  if(!isAdmin() && MENU.some(m => m[0] === tab) && !MENU_PUB.includes(tab)) tab = 'menu';
   $('#main').innerHTML = (MENU.some(m => m[0] === tab) ? '<button class="ghost" data-tab="menu" style="margin-bottom:10px">← Μενού</button>' : '') + VIEWS[tab]();
-  $('#nav').innerHTML = (isAdmin() ? TABS : [...TABS.filter(t => t[0] === 'shifts'), ...TABS.filter(t => t[0] !== 'shifts')]).map(([k, i, l]) => `<button class="${k === cur() ? 'on' : ''}" data-tab="${k}" ${k === cur() ? 'aria-current="page"' : ''}><b>${i}</b>${l}</button>`).join('');
+  $('#nav').innerHTML = TABS.map(([k, i, l]) => `<button class="${k === cur() ? 'on' : ''}" data-tab="${k}" ${k === cur() ? 'aria-current="page"' : ''}><b>${i}</b>${l}</button>`).join('');
 }
 function go(t){ tab = t; q = ''; ptag = ''; openSup = null; salRev.clear(); editId = null; openDebtor = null; if(t === 'backup' && AUTH && session && isAdmin()) loadUsers(); render(); window.scrollTo(0, 0); $('#nav .on')?.scrollIntoView({inline:'center', block:'nearest'}); }
 function toList(){
@@ -1542,7 +1570,7 @@ function accountCard(){
       <input class="full" name="user" placeholder="Όνομα χρήστη" autocomplete="off" autocapitalize="none" required>
       <input class="full" name="pass" placeholder="Κωδικός (4+ χαρακτήρες)" autocomplete="off" required>
       <button class="primary">Δημιουργία</button></form>
-      <div class="card"><h2>Λογαριασμοί</h2>${users ? (l.length ? l.map(([id, u]) => `<div class="item row"><div><div class="t">${esc(memName(id) || u.name)}</div><div class="by">${u.role === 'admin' ? 'Διαχειριστής' : 'Χρήστης'}</div></div>
+      <div class="card"><h2>Λογαριασμοί</h2>${users ? (l.length ? l.map(([id, u]) => `<div class="item row"><div><div class="t">${esc(memName(id) || u.name)}</div><div class="by">${u.role === 'admin' ? 'Διαχειριστής' : 'Χρήστης · είσοδος: ' + esc(u.name)}</div></div>
         ${u.role === 'admin' ? '' : `<button class="chip sm" data-sh="rename" data-id="${esc(id)}" aria-label="Αλλαγή ονόματος">✎</button><button class="danger sm" data-act="userDel" data-id="${esc(id)}" aria-label="Διαγραφή λογαριασμού">✕</button>`}</div>`).join('') : '<div class="muted">Κανένας ακόμα.</div>') : '<div class="muted">Φόρτωση…</div>'}</div>`;
   }
   return h;
@@ -1613,7 +1641,7 @@ function gsOpen(){
   let res = [];
   const run = () => {
     const t = m.querySelector('#gsq').value.trim(), has = x => fz(x, t); res = [];
-    const add = (g, l, f) => l.slice(0, 8).forEach(x => res.push({g, ...f(x)}));
+    const add = (g, l, f) => { if(!isAdmin() && ['Προμηθευτές', 'Προϊόντα προμηθευτών', 'Παραλαβές', 'Έξοδα', 'Ελλείψεις'].includes(g)) return; l.slice(0, 8).forEach(x => res.push({g, ...f(x)})); };
     if(t){
       add('Προϊόντα', S.products.filter(p => has(p.name + ' ' + (p.tags || ''))), p => ({t:p.name, s:p.price != null ? eur(p.price) : '', go:() => jump('prod', {q:p.name})}));
       add('Πελάτες', S.debtors.filter(c => has(c.name)), c => ({t:c.name, s:eur(owed(c)), go:() => jump('debt', {d:c.id})}));
