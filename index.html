@@ -875,7 +875,7 @@ function vBackup(){
 /* ---------- Βάρδιες ---------- */
 const SHT = {M:['Πρωινή', [[8, 16]]], A:['Απογευματινή', [[16, 24]]], SM:['Σπαστή πρωινή', [[8, 12], [16, 20]]], SA:['Σπαστή απογευματινή', [[12, 16], [20, 24]]]};
 const SHN = ['Δευ', 'Τρί', 'Τετ', 'Πέμ', 'Παρ', 'Σάβ', 'Κυρ'], SHF = ['Δευτέρα', 'Τρίτη', 'Τετάρτη', 'Πέμπτη', 'Παρασκευή', 'Σάββατο', 'Κυριακή'];
-const SHRT = {off:'Ρεπό', lv:'Άδεια', pf:'Προτίμηση ρεπό'}, SHRS = {p:'Σε αναμονή', ok:'Εγκρίθηκε', no:'Απορρίφθηκε'};
+const SHRT = {off:'Ρεπό', lv:'Άδεια', pf:'Προτίμηση ρεπό', ns:'Δεν μπορώ'}, SHRS = {p:'Σε αναμονή', ok:'Εγκρίθηκε', no:'Απορρίφθηκε'};
 const SHPAL = ['#0a84ff', '#ff9f0a', '#bf5af2', '#30d158', '#ff375f', '#64d2ff', '#ffd60a'];
 const SH = {v:'p', md:'w', wk:'', mo:'', ed:-1, prop:null, per:'w', sd:'', es:''};
 const SHA = {}, SHC = {};
@@ -914,7 +914,10 @@ const shSetProf = (id, patch) => { let p = S.shprof.find(x => x.id === id); if(!
 const shE = id => { const m = S.members.find(x => x.id === id); return m ? {id, name:m.name, ...shProf(id)} : null; };
 const shEmps = () => S.members.map(m => ({id:m.id, name:m.name, ...shProf(m.id)})).filter(e => e.on).sort((a, b) => a.name.localeCompare(b.name, 'el'));
 const shCol = id => { const i = [...S.members].sort((a, b) => a.id < b.id ? -1 : 1).findIndex(m => m.id === id); return SHPAL[Math.max(0, i) % SHPAL.length]; };
-const shBlocked = (id, d) => S.shreq.some(r => r.e === id && r.date === d && r.st === 'ok' && r.t !== 'pf');
+const shBlocked = (id, d) => S.shreq.some(r => r.e === id && r.date === d && r.st === 'ok' && r.t !== 'pf' && r.t !== 'ns');
+const shNs = (id, d, t) => !!SHT[t] && S.shreq.some(r => r.e === id && r.date === d && r.st === 'ok' && r.t === 'ns' && shR(t).some(([a, b]) => a < r.to && b > r.from));
+const shOk = (e, t, d) => e.sh.includes(t) && !shNs(e.id, d, t);
+const shReqLab = r => r.t === 'ns' ? `Δεν μπορώ ${shPad(r.from)}:00–${shPad(r.to)}:00` : (SHRT[r.t] || r.t);
 const shSoft = (id, d) => S.shreq.some(r => r.e === id && r.date === d && r.st === 'ok' && r.t === 'pf');
 const shUnc = o => { let g = 0; for(let h = 8; h < 24; h++) if(!Object.values(o).some(t => t && SHT[t] && shR(t).some(([a, b]) => h >= a && h < b))) g++; return g; };
 
@@ -931,12 +934,12 @@ function shGen(k){
     const d = shBlank(), C = {}, dc = {};
     em.forEach(e => { C[e.id] = {...H[e.id]}; dc[e.id] = 0; });
     for(let i = 0; i < 7; i++){
-      em.filter(e => !e.unav.includes(i) && !shBlocked(e.id, dt[i])).map(e => { let r = 0; for(let j = i - 1; j >= 0 && d[j][e.id]; j--) r++; return [e, dc[e.id] * 2 + (r >= 4 ? r * 3 : 0) + ((e.pref.includes(i) || shSoft(e.id, dt[i])) ? 3 : 0) + Math.random() * 1.5]; })
+      em.filter(e => !e.unav.includes(i) && !shBlocked(e.id, dt[i]) && Object.keys(SHT).some(t => shOk(e, t, dt[i]))).map(e => { let r = 0; for(let j = i - 1; j >= 0 && d[j][e.id]; j--) r++; return [e, dc[e.id] * 2 + (r >= 4 ? r * 3 : 0) + ((e.pref.includes(i) || shSoft(e.id, dt[i])) ? 3 : 0) + Math.random() * 1.5]; })
         .sort((a, b) => a[1] - b[1]).slice(0, 2).forEach(([e]) => { dc[e.id]++; d[i][e.id] = 'M'; });
     }
     for(let i = 0; i < 7; i++){
       const ids = Object.keys(d[i]); if(!ids.length) continue;
-      const cs = (id, t) => P[id].sh.includes(t) ? (C[id][t] + 1) / (C[id].n + 4) + Math.random() * .05 : 9; let pr = null;
+      const cs = (id, t) => shOk(P[id], t, dt[i]) ? (C[id][t] + 1) / (C[id].n + 4) + Math.random() * .05 : 9; let pr = null;
       if(ids.length > 1) for(const [p, q] of [['M', 'A'], ['SM', 'SA']]) for(const a of ids) for(const b of ids) if(a !== b){ const c = cs(a, p) + cs(b, q); if(!pr || c < pr.c) pr = {c, a, b, p, q}; }
       const as = {}; if(pr && pr.c < 9){ as[pr.a] = pr.p; as[pr.b] = pr.q; }
       for(const id of ids) if(!as[id]){ let bt = 'M', bc = 99; for(const t in SHT){ const c = cs(id, t); if(c < bc){ bc = c; bt = t; } } as[id] = bt; }
@@ -955,7 +958,8 @@ function shChk(k, d){
     const g = shUnc(o); if(g) w.push(`${SHN[i]}: ${g} ακάλυπτες ώρες`);
     for(const id in o){ const e = shE(id); if(!e) continue;
       if(e.unav.includes(i) || shBlocked(id, shAdd(k, i))) w.push(`${e.name}: μη διαθέσιμος ${SHN[i]}`);
-      if(!e.sh.includes(o[id])) w.push(`${e.name}: μη επιτρεπτή βάρδια ${SHN[i]}`); }
+      if(!e.sh.includes(o[id])) w.push(`${e.name}: μη επιτρεπτή βάρδια ${SHN[i]}`);
+      if(shNs(id, shAdd(k, i), o[id])) w.push(`${e.name}: δεν μπορεί τις ώρες της βάρδιας ${SHN[i]}`); }
   });
   shEmps().forEach(e => { let r = 0; d.forEach(o => { r = o[e.id] ? r + 1 : 0; if(r === 6) w.push(`${e.name}: 6 συνεχόμενες ημέρες`); }); });
   return w;
@@ -985,7 +989,7 @@ function shDay(k, d, i, edit){
   const o = d[i] || {}, ids = shOrder(o), dt = shAdd(k, i), open = edit && SH.ed === i, g = shUnc(o);
   let list = shEmps(); if(open) ids.forEach(id => { if(!list.some(e => e.id === id)){ const e = shE(id); if(e) list.push(e); } });
   return `<div class="card sh-day${dt === today() ? ' td' : ''}"><div class="row"><div><div class="t">${SHF[i]} <span class="muted">${shFd(dt)}</span></div><div class="by">${ids.length ? ids.length + ' άτομα' : 'Κενή'}${g ? ' · ⚠ κενά ωραρίου' : ''}</div></div>${edit ? `<button class="chip sm" data-sh="ed" data-i="${i}" aria-label="Επεξεργασία ημέρας">✎</button>` : ''}</div>
-  <div class="sh-pills" style="margin-top:8px">${ids.map(id => { const e = shE(id); return shPill(id, o[id], e && (e.unav.includes(i) || shBlocked(id, dt) || !e.sh.includes(o[id]))); }).join('')}</div>
+  <div class="sh-pills" style="margin-top:8px">${ids.map(id => { const e = shE(id); return shPill(id, o[id], e && (e.unav.includes(i) || shBlocked(id, dt) || !e.sh.includes(o[id]) || shNs(id, dt, o[id]))); }).join('')}</div>
   ${open ? `<div class="sh-edit">${list.map(e => `<div class="row"><span>${esc(e.name)}</span><select data-shc="set" data-i="${i}" data-e="${esc(e.id)}" aria-label="Βάρδια ${esc(e.name)}"><option value="">Ρεπό</option>${Object.keys(SHT).map(t => `<option value="${t}"${o[e.id] === t ? ' selected' : ''}>${SHT[t][0]} ${shLab(t)}</option>`).join('')}</select></div>`).join('')}</div>` : ''}</div>`;
 }
 function shVWeek(){
@@ -1019,9 +1023,9 @@ function shVReq(){
   const ad = isAdmin(), L = S.shreq.filter(r => ad || r.e === me()).slice().sort((a, b) => b.at - a.at);
   let h = '';
   if(session){ const P = shProf(me());
-    h += `<form data-shform="req" class="card grid"><h2 class="full" style="margin:0">Νέο αίτημα</h2><input type="date" name="date" value="${shAdd(today(), 1)}" min="${today()}" required aria-label="Ημερομηνία"><select name="t" aria-label="Τύπος"><option value="off">Ρεπό (με έγκριση)</option><option value="lv">Άδεια</option><option value="pf">Προτίμηση ρεπό</option></select><button class="primary">Υποβολή</button></form>
+    h += `<form data-shform="req" class="card grid"><h2 class="full" style="margin:0">Νέο αίτημα</h2><input type="date" name="date" value="${shAdd(today(), 1)}" min="${today()}" required aria-label="Ημερομηνία"><select name="t" data-shc="rtype" aria-label="Τύπος"><option value="off">Ρεπό (με έγκριση)</option><option value="lv">Άδεια</option><option value="pf">Προτίμηση ρεπό</option><option value="ns">Δεν μπορώ συγκεκριμένες ώρες</option></select><div class="full sh-ns" style="display:none"><div class="muted" style="margin:4px 0">Ποιες ώρες δεν μπορείς εκείνη την ημέρα</div><select data-shc="rpre" aria-label="Γρήγορη επιλογή"><option value="8-16">Πρωινή (08:00–16:00)</option><option value="16-24">Απογευματινή (16:00–24:00)</option><option value="8-24">Όλη μέρα (08:00–24:00)</option><option value="">Άλλες ώρες…</option></select><div class="sh-hrs" style="margin-top:8px"><input type="number" name="from" min="0" max="23" value="8" inputmode="numeric" aria-label="Από ώρα"><span>–</span><input type="number" name="to" min="1" max="24" value="16" inputmode="numeric" aria-label="Έως ώρα"></div></div><button class="primary">Υποβολή</button></form>
     <div class="card"><h2>Οι προτιμήσεις μου</h2><div class="muted" style="margin:6px 0">Ημέρες που προτιμώ να μην εργάζομαι</div>${shChips(me(), 'pref', P.pref, shDayKeys, v => SHN[v])}<div class="muted" style="margin:6px 0">Προτιμώμενες βάρδιες</div>${shChips(me(), 'sh', P.sh, Object.keys(SHT), v => SHT[v][0])}</div>`; }
-  return h + `<h2 style="margin:4px 0 8px">Αιτήματα</h2>` + (L.map(r => `<div class="item"><div class="row"><div><div class="t">${ad ? esc(memName(r.e) || '?') + ' · ' : ''}${SHRT[r.t] || r.t} ${shFd(r.date)}</div><div class="by">${dd(r.date)}</div></div><div class="row"><span class="badge ${r.st === 'p' ? 'warn' : r.st === 'no' ? 'bad' : ''}">${SHRS[r.st]}</span>${ad || (r.e === me() && r.st === 'p') ? `<button class="danger sm" data-sh="rdel" data-id="${r.id}" aria-label="Διαγραφή">✕</button>` : ''}</div></div>${ad && r.st === 'p' ? `<div class="row" style="margin-top:8px"><button class="ghost" style="flex:1" data-sh="dec" data-id="${r.id}" data-s="no">Απόρριψη</button><button class="ok" style="flex:1" data-sh="dec" data-id="${r.id}" data-s="ok">Έγκριση</button></div>` : ''}</div>`).join('') || empty('Κανένα αίτημα.'));
+  return h + `<h2 style="margin:4px 0 8px">Αιτήματα</h2>` + (L.map(r => `<div class="item"><div class="row"><div><div class="t">${ad ? esc(memName(r.e) || '?') + ' · ' : ''}${shReqLab(r)} ${shFd(r.date)}</div><div class="by">${dd(r.date)}</div></div><div class="row"><span class="badge ${r.st === 'p' ? 'warn' : r.st === 'no' ? 'bad' : ''}">${SHRS[r.st]}</span>${ad || (r.e === me() && r.st === 'p') ? `<button class="danger sm" data-sh="rdel" data-id="${r.id}" aria-label="Διαγραφή">✕</button>` : ''}</div></div>${ad && r.st === 'p' ? `<div class="row" style="margin-top:8px"><button class="ghost" style="flex:1" data-sh="dec" data-id="${r.id}" data-s="no">Απόρριψη</button><button class="ok" style="flex:1" data-sh="dec" data-id="${r.id}" data-s="ok">Έγκριση</button></div>` : ''}</div>`).join('') || empty('Κανένα αίτημα.'));
 }
 function shRange(){
   const d = shPd(SH.sd), p = SH.per;
@@ -1093,6 +1097,8 @@ SHA.rename = async d => {
   if(m) m.name = v.name; else S.members.push({id:d.id, name:v.name});
   save(); render(); toast('Αποθηκεύτηκε'); loadUsers();
 };
+SHC.rtype = el => { const f = el.closest('form').querySelector('.sh-ns'); if(f) f.style.display = el.value === 'ns' ? '' : 'none'; };
+SHC.rpre = el => { if(!el.value) return; const [a, b] = el.value.split('-'), f = el.closest('form'); f.elements.from.value = a; f.elements.to.value = b; };
 SHA.view = d => { SH.v = d.v; SH.ed = -1; SH.es = ''; SH.prop = null; render(); };
 SHA.md = d => { SH.md = d.v; if(d.v === 'm') SH.mo = shAdd(SH.wk, 3).slice(0, 8) + '01'; render(); };
 SHA.wnav = d => { SH.wk = shAdd(SH.wk, 7 * +d.d); SH.prop = null; SH.ed = -1; render(); };
@@ -1105,7 +1111,7 @@ SHC.set = el => {
   const i = +el.dataset.i, id = el.dataset.e, e = shE(id);
   if(el.value) d[i][id] = el.value; else delete d[i][id];
   w.dr = JSON.stringify(d); save(); render();
-  if(el.value && e && (e.unav.includes(i) || shBlocked(id, shAdd(SH.wk, i)) || !e.sh.includes(el.value))) toast('Προειδοποίηση: παραβίαση περιορισμού για ' + e.name);
+  if(el.value && e && (e.unav.includes(i) || shBlocked(id, shAdd(SH.wk, i)) || !e.sh.includes(el.value) || shNs(id, shAdd(SH.wk, i), el.value))) toast('Προειδοποίηση: παραβίαση περιορισμού για ' + e.name);
 };
 SHA.gen = () => { if(!shEmps().length) return toast('Δεν υπάρχουν εργαζόμενοι στο πρόγραμμα'); SH.prop = shGen(SH.wk); SH.ed = -1; render(); };
 SHA.nop = () => { SH.prop = null; render(); };
@@ -1118,7 +1124,7 @@ SHA.pub = () => {
   addNotif('all', 'Δημοσιεύθηκε το πρόγραμμα βαρδιών ' + shFd(SH.wk) + ' – ' + shFd(shAdd(SH.wk, 6)));
   shDone('Το πρόγραμμα δημοσιεύθηκε');
 };
-SHA.dec = d => { const r = S.shreq.find(x => x.id === d.id); if(!r) return; r.st = d.s; addNotif(r.e, `Το αίτημά σου (${SHRT[r.t]} ${dd(r.date)}) ${d.s === 'ok' ? 'εγκρίθηκε' : 'απορρίφθηκε'}`); shDone(); };
+SHA.dec = d => { const r = S.shreq.find(x => x.id === d.id); if(!r) return; r.st = d.s; addNotif(r.e, `Το αίτημά σου (${shReqLab(r)} ${dd(r.date)}) ${d.s === 'ok' ? 'εγκρίθηκε' : 'απορρίφθηκε'}`); shDone(); };
 SHA.rdel = async d => { if(!await ask('Διαγραφή αιτήματος;', 'Διαγραφή')) return; S.shreq = S.shreq.filter(x => x.id !== d.id); shDone(); };
 SHA.per = d => { SH.per = d.v; render(); };
 SHA.snav = d => { const t = shPd(SH.sd), n = +d.d; SH.sd = SH.per === 'w' ? shAdd(SH.sd, 7 * n) : shIso(new Date(t.getFullYear() + (SH.per === 'y' ? n : 0), t.getMonth() + (SH.per === 'm' ? n : 0), 1)); render(); };
@@ -1143,9 +1149,11 @@ document.addEventListener('change', ev => { const t = ev.target; if(t.dataset &&
 document.addEventListener('submit', ev => {
   const f = ev.target.closest('form[data-shform]'); if(!f) return; ev.preventDefault();
   const fd = new FormData(f), date = fd.get('date'), t = fd.get('t'); if(!date) return toast('Επίλεξε ημερομηνία');
-  if(S.shreq.some(r => r.e === me() && r.date === date && r.t === t && r.st === 'p')) return toast('Υπάρχει ήδη τέτοιο αίτημα');
-  S.shreq.push({id:uid(), e:me(), date, t, st:'p', by:who(), at:Date.now()});
-  addNotif('admin', `${who() || 'Χρήστης'}: νέο αίτημα ${SHRT[t]} ${dd(date)}`);
+  const o = {id:uid(), e:me(), date, t, st:'p', by:who(), at:Date.now()};
+  if(t === 'ns'){ o.from = Math.round(+fd.get('from')); o.to = Math.round(+fd.get('to')); if(!(o.from >= 0 && o.to <= 24 && o.to > o.from)) return toast('Η λήξη πρέπει να είναι μετά την έναρξη'); }
+  if(S.shreq.some(r => r.e === me() && r.date === date && r.t === t && r.st === 'p' && r.from === o.from && r.to === o.to)) return toast('Υπάρχει ήδη τέτοιο αίτημα');
+  S.shreq.push(o);
+  addNotif('admin', `${who() || 'Χρήστης'}: νέο αίτημα ${shReqLab(o)} ${dd(date)}`);
   shDone('Το αίτημα στάλθηκε');
 });
 function shRemind(){
