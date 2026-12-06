@@ -326,7 +326,7 @@ function delItem(col, id){
 const TABS = [
   ['home','🏠','Σήμερα'],
   ['prod','📦','Προϊόντα'],
-  ['debt','👥','Βερεσέ'],
+  ['debt','👥','Τεφτέρι'],
   ['shifts','🗓️','Βάρδιες'],
   ['cash','💰','Ταμείο'],
   ['menu','☰','Μενού'],
@@ -441,7 +441,8 @@ function vCount(){
     ${editBtn('cashEdit', c)}${delBtn('cashDel', c)}</div>`).join('') : empty('Κανένα ταμείο ακόμα.')}`;
 }
 
-/* ---------- Βερεσέ ---------- */
+/* ---------- Τεφτέρι ---------- */
+let debtView = 'list', debtMine = false;
 const owed = c => S.entries.filter(e => e.debtor === c.id).reduce((s, e) => s + (e.amount || 0), 0);
 function vDebt(){
   return `<div class="${hideAmts ? 'blur' : ''}"><div class="tools"><button class="chip" data-act="blur">${hideAmts ? '👁 Εμφάνιση ποσών' : '🙈 Απόκρυψη ποσών'}</button></div>` + vDebt0() + '</div>';
@@ -466,9 +467,19 @@ function vDebt0(){
       ${editBtn('entryEdit', e)}${delBtn('entryDel', e)}</div></div>`).join('') : empty('Καμία κίνηση.')}
     ${isAdmin() ? '<button class="danger" data-act="debtorDel" style="margin-top:12px;width:100%">Διαγραφή πελάτη</button>' : ''}`;
   }
+  const seg = `<div class="tools">${[['list', 'Πελάτες'], ['recent', '🕘 Τελευταίες κινήσεις']].map(([k, l]) => `<button class="chip tg ${debtView === k ? 'on' : ''}" data-act="dview" data-id="${k}">${l}</button>`).join('')}</div>`;
+  if(debtView === 'recent'){
+    const names = {}; S.debtors.forEach(c => names[c.id] = c.name);
+    const me_ = who(), r = S.entries.filter(e => names[e.debtor] && (!debtMine || e.by === me_ || e.ed === me_)).sort((a, b) => b.at - a.at).slice(0, 50);
+    return seg + `<div class="tools"><button class="chip tg ${!debtMine ? 'on' : ''}" data-act="dmine" data-id="0">Όλες</button><button class="chip tg ${debtMine ? 'on' : ''}" data-act="dmine" data-id="1">Δικές μου</button></div>`
+      + (r.length ? r.map(e => `<div class="item row" data-act="openDebtor" data-id="${e.debtor}" style="cursor:pointer" tabindex="0"><div>
+      <div class="t">${esc(names[e.debtor])} · ${e.item ? esc(e.item) : (e.pay ? 'Πληρωμή' : 'Χρέωση')}${tag(e)}</div>
+      <div class="by">${dt(e.at)}</div></div>
+      ${e.amount != null ? `<b class="${e.pay ? 'pos' : ''}">${e.pay ? '−' : ''}${eur(Math.abs(e.amount))}</b>` : '<span class="muted">χωρίς ποσό</span>'}</div>`).join('') : empty('Καμία κίνηση ακόμα.'));
+  }
   const l = S.debtors.filter(c => match(c.name)).sort((a, b) => owed(b) - owed(a));
   const grand = S.debtors.reduce((s, c) => s + Math.max(owed(c), 0), 0);
-  return `<form data-form="debtor" class="card"><div class="row"><input name="name" placeholder="Νέος πελάτης (π.χ. Σταύρος)" required autocomplete="off"><button class="primary">Προσθήκη</button></div></form>
+  return seg + `<form data-form="debtor" class="card"><div class="row"><input name="name" placeholder="Νέος πελάτης (π.χ. Σταύρος)" required autocomplete="off"><button class="primary">Προσθήκη</button></div></form>
   <div class="card row"><span>Σύνολο όλων που χρωστούν</span><b class="big owe" style="font-size:24px">${eur(grand)}</b></div>
   <input data-search placeholder="Αναζήτηση πελάτη…" value="${esc(q)}" style="margin-bottom:10px">
   <div id="list">${l.length ? l.map(c => { const t = owed(c); return `<div class="item row" data-act="openDebtor" data-id="${c.id}" style="cursor:pointer" tabindex="0">
@@ -1369,6 +1380,8 @@ document.addEventListener('click', async ev => {
       return;
     }
     case 'cashDel': delItem('cash', id); return;
+    case 'dview': debtView = id; render(); return;
+    case 'dmine': debtMine = id === '1'; render(); return;
     case 'openDebtor': openDebtor = id; q = ''; render(); window.scrollTo(0, 0); return;
     case 'back': openDebtor = null; break;
     case 'debtorDel': {
