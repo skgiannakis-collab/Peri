@@ -1058,6 +1058,14 @@ function vShifts(){
 }
 
 /* ---------- Ενέργειες ---------- */
+SHA.rename = async d => {
+  if(!isAdmin()) return;
+  const m = S.members.find(x => x.id === d.id), cur = (m && m.name) || ((users || {})[d.id] || {}).name || '';
+  const v = await formModal('Όνομα εργαζομένου', [{name:'name', label:'Όνομα που εμφανίζεται (δεν αλλάζει το όνομα εισόδου)', required:1}], {name:cur}); if(!v || !v.name) return;
+  if(m) m.name = v.name; else S.members.push({id:d.id, name:v.name});
+  save(); render(); toast('Το όνομα άλλαξε');
+  try{ await api('PATCH', '/users/' + d.id + '.json', {name:v.name}); loadUsers(); }catch(e){}
+};
 SHA.view = d => { SH.v = d.v; SH.ed = -1; SH.es = ''; SH.prop = null; render(); };
 SHA.md = d => { SH.md = d.v; if(d.v === 'm') SH.mo = shAdd(SH.wk, 3).slice(0, 8) + '01'; render(); };
 SHA.wnav = d => { SH.wk = shAdd(SH.wk, 7 * +d.d); SH.prop = null; SH.ed = -1; render(); };
@@ -1127,7 +1135,7 @@ function render(){
   renderHeader();
   if(AUTH && !session){ $('#main').innerHTML = loginView(); $('#nav').innerHTML = ''; return; }
   $('#main').innerHTML = (MENU.some(m => m[0] === tab) ? '<button class="ghost" data-tab="menu" style="margin-bottom:10px">← Μενού</button>' : '') + VIEWS[tab]();
-  $('#nav').innerHTML = TABS.map(([k, i, l]) => `<button class="${k === cur() ? 'on' : ''}" data-tab="${k}" ${k === cur() ? 'aria-current="page"' : ''}><b>${i}</b>${l}</button>`).join('');
+  $('#nav').innerHTML = (isAdmin() ? TABS : [...TABS.filter(t => t[0] === 'shifts'), ...TABS.filter(t => t[0] !== 'shifts')]).map(([k, i, l]) => `<button class="${k === cur() ? 'on' : ''}" data-tab="${k}" ${k === cur() ? 'aria-current="page"' : ''}><b>${i}</b>${l}</button>`).join('');
 }
 function go(t){ tab = t; q = ''; ptag = ''; openSup = null; salRev.clear(); editId = null; openDebtor = null; if(t === 'backup' && AUTH && session && isAdmin()) loadUsers(); render(); window.scrollTo(0, 0); $('#nav .on')?.scrollIntoView({inline:'center', block:'nearest'}); }
 function toList(){
@@ -1534,8 +1542,8 @@ function accountCard(){
       <input class="full" name="user" placeholder="Όνομα χρήστη" autocomplete="off" autocapitalize="none" required>
       <input class="full" name="pass" placeholder="Κωδικός (4+ χαρακτήρες)" autocomplete="off" required>
       <button class="primary">Δημιουργία</button></form>
-      <div class="card"><h2>Λογαριασμοί</h2>${users ? (l.length ? l.map(([id, u]) => `<div class="item row"><div><div class="t">${esc(u.name)}</div><div class="by">${u.role === 'admin' ? 'Διαχειριστής' : 'Χρήστης'}</div></div>
-        ${u.role === 'admin' ? '' : `<button class="danger sm" data-act="userDel" data-id="${esc(id)}" aria-label="Διαγραφή λογαριασμού">✕</button>`}</div>`).join('') : '<div class="muted">Κανένας ακόμα.</div>') : '<div class="muted">Φόρτωση…</div>'}</div>`;
+      <div class="card"><h2>Λογαριασμοί</h2>${users ? (l.length ? l.map(([id, u]) => `<div class="item row"><div><div class="t">${esc(memName(id) || u.name)}</div><div class="by">${u.role === 'admin' ? 'Διαχειριστής' : 'Χρήστης'}</div></div>
+        ${u.role === 'admin' ? '' : `<button class="chip sm" data-sh="rename" data-id="${esc(id)}" aria-label="Αλλαγή ονόματος">✎</button><button class="danger sm" data-act="userDel" data-id="${esc(id)}" aria-label="Διαγραφή λογαριασμού">✕</button>`}</div>`).join('') : '<div class="muted">Κανένας ακόμα.</div>') : '<div class="muted">Φόρτωση…</div>'}</div>`;
   }
   return h;
 }
