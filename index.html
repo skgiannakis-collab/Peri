@@ -964,6 +964,11 @@ function shGen(k, T){
   }
   return best;
 }
+function shViol(k, d){
+  let n = 0;
+  d.forEach((o, i) => { for(const id in o){ const e = shE(id); if(e && (e.unav.includes(i) || shBlocked(id, shAdd(k, i)) || !e.sh.includes(o[id]) || shNs(id, shAdd(k, i), o[id]))) n++; } });
+  return n;
+}
 function shMonthWeeks(mo){
   const f = shPd(mo), last = shIso(new Date(f.getFullYear(), f.getMonth() + 1, 0)), L = [];
   for(let k = shMon(mo); k <= last; k = shAdd(k, 7)) L.push(k);
@@ -974,7 +979,7 @@ function shGenMonth(mo){
   shMonthWeeks(mo).forEach(k => {
     const ex = shCur(k);
     if(shAdd(k, 6) < today()){ if(ex) T[k] = ex; skipped.push([k, 'έχει περάσει']); return; }
-    if(ex && !SH.mrep){ T[k] = ex; skipped.push([k, 'έχει ήδη πρόγραμμα']); return; }
+    if(ex && !SH.mrep && !shViol(k, ex)){ T[k] = ex; skipped.push([k, 'έχει ήδη πρόγραμμα']); return; }
     const r = shGen(k, T); if(r){ out[k] = r.d; T[k] = r.d; }
   });
   return {w:out, skipped};
@@ -1032,6 +1037,7 @@ function shVWeek(){
     h += SH.prop ? `<div class="sh-bar"><button class="ghost" data-sh="nop">✕ Άκυρο</button><button class="ghost" data-sh="gen">Άλλη πρόταση</button><button class="${SH.prop.regen ? 'ghost' : 'primary'}" data-sh="acc">Κράτα αυτή</button>${SH.prop.regen ? '<button class="primary" data-sh="accpub">Κράτα & δημοσίευση</button>' : ''}</div>`
       : w.dr ? `<div class="sh-bar"><button class="primary" data-sh="pub">Δημοσίευση</button><button class="ghost" data-sh="gen">✨ Νέο</button><button class="danger" data-sh="discard">Απόρριψη πρόχειρου</button></div>`
       : `<div class="sh-bar"><button class="primary" data-sh="gen">✨ Αυτόματο πρόγραμμα</button><button class="ghost" data-sh="copy">Αντιγραφή προηγ. εβδομάδας</button></div>`;
+    if(d && !SH.prop && shViol(k, d)) h += `<div class="sh-bar"><button class="primary" data-sh="fix">🔧 Ξαναφτιάξε το πρόγραμμα χωρίς παραβιάσεις</button></div>`;
     if(d){ const wr = shChk(k, d);
       h += wr.length ? `<details class="card sh-det"><summary class="owe">⚠ ${wr.length} προειδοποιήσεις</summary>${wr.map(x => `<div class="sh-w">${esc(x)}</div>`).join('')}</details>` : `<div class="card pos">✓ Χωρίς προειδοποιήσεις</div>`;
       h += `<details class="card sh-det"><summary>Σύνοψη ωρών</summary>${shSum(d)}</details>`; }
@@ -1156,6 +1162,7 @@ SHC.set = el => {
   if(el.value && e && (e.unav.includes(i) || shBlocked(id, shAdd(SH.wk, i)) || !e.sh.includes(el.value) || shNs(id, shAdd(SH.wk, i), el.value))) toast('Προειδοποίηση: παραβίαση περιορισμού για ' + e.name);
 };
 SHA.gen = () => { if(!shEmps().length) return toast('Δεν υπάρχουν εργαζόμενοι στο πρόγραμμα'); SH.prop = shGen(SH.wk); SH.ed = -1; render(); };
+SHA.fix = () => shRegen(SH.wk);
 SHA.accpub = () => { if(!SH.prop) return; shGetW(SH.wk).dr = JSON.stringify(SH.prop.d); SH.prop = null; SHA.pub(); };
 SHA.mgen = () => { if(!shEmps().length) return toast('Δεν υπάρχουν εργαζόμενοι στο πρόγραμμα'); const r = shGenMonth(SH.mo); if(!Object.keys(r.w).length){ SH.mprop = null; render(); return toast('Δεν υπάρχουν εβδομάδες για δημιουργία. Ενεργοποίησε την «Αντικατάσταση» για να ξαναφτιαχτούν και όσες έχουν πρόγραμμα'); } SH.mprop = r; render(); };
 SHA.mrep = () => { SH.mrep = !SH.mrep; SHA.mgen(); };
@@ -1169,10 +1176,9 @@ SHA.mpub = async () => {
   shDone('Το πρόγραμμα δημοσιεύθηκε');
 };
 /* «Δεν μπορώ» πάνω σε ημέρα + νέο πρόγραμμα από την αρχή μετά την έγκριση */
-async function shRegen(date){
-  if(!isAdmin() || date < today()) return;
+function shRegen(date){
+  if(!isAdmin() || shAdd(shMon(date), 6) < today()) return;
   const k = shMon(date);
-  if(!await ask('Να ξαναφτιαχτεί το πρόγραμμα της εβδομάδας ' + shFd(k) + ' – ' + shFd(shAdd(k, 6)) + ' από την αρχή, λαμβάνοντας υπόψη το αίτημα;', 'Ναι, νέο πρόγραμμα')) return;
   if(!shEmps().length) return toast('Δεν υπάρχουν εργαζόμενοι στο πρόγραμμα');
   SH.v = 'p'; SH.md = 'w'; SH.wk = k; SH.ed = -1; SH.mprop = null; SH.prop = shGen(k); SH.prop.regen = true; render(); window.scrollTo(0, 0);
 }
