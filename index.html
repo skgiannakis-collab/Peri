@@ -172,6 +172,8 @@ a{color:var(--a);font-weight:700}
 .sh-tbl th{color:var(--mut);font-weight:600;font-size:12px}
 .sh-tbl td:first-child,.sh-tbl th:first-child{text-align:left}
 .sh-w{color:var(--red);font-size:14px;margin:4px 0}
+.sh-rq{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;font-size:14px}
+.sh-wl{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .sh-det summary{cursor:pointer;font-weight:700}
 .sh-det[open] summary{margin-bottom:8px}
 .sh-hrs{display:flex;align-items:center;gap:8px;margin-bottom:8px}
@@ -334,6 +336,10 @@ const MENU_PUB = ['social', 'updates', 'tasks', 'tel'];
 const menuVis = () => isAdmin() ? MENU : MENU.filter(m => MENU_PUB.includes(m[0]));
 const cur = () => MENU.some(m => m[0] === tab) ? 'menu' : tab;
 const UPDATES = [
+  {v:'2.2', d:'2026-12-06', items:[
+    'Βάρδιες → Μήνας: κουμπί «Αυτόματο πρόγραμμα μήνα» φτιάχνει πρόταση για όλες τις εβδομάδες του μήνα, με δίκαιη κατανομή από εβδομάδα σε εβδομάδα. Κρατάς τις εβδομάδες ως πρόχειρα και τις δημοσιεύεις όλες μαζί',
+    'Κουμπί «Δεν μπορώ» πάνω σε κάθε ημέρα του προγράμματος (ολόκληρη μέρα ή συγκεκριμένες ώρες). Μόλις εγκριθεί, ο διαχειριστής μπορεί να ξαναφτιάξει το πρόγραμμα της εβδομάδας από την αρχή, χωρίς να πειράζονται οι ημέρες που πέρασαν'
+  ]},
   {v:'2.1', d:'2026-12-06', items:[
     'Νέα καρτέλα Βάρδιες στην κάτω μπάρα: εβδομαδιαίο πρόγραμμα και μηνιαίο ημερολόγιο με χρώμα ανά εργαζόμενο',
     'Αυτόματη δημιουργία προγράμματος που σέβεται μέρες που δεν μπορεί να δουλέψει ο καθένας, καλύπτει 08:00–24:00 και μοιράζει δίκαια τους τύπους βαρδιών με βάση το ιστορικό 4 εβδομάδων',
@@ -877,7 +883,7 @@ const SHT = {M:['Πρωινή', [[8, 16]]], A:['Απογευματινή', [[16,
 const SHN = ['Δευ', 'Τρί', 'Τετ', 'Πέμ', 'Παρ', 'Σάβ', 'Κυρ'], SHF = ['Δευτέρα', 'Τρίτη', 'Τετάρτη', 'Πέμπτη', 'Παρασκευή', 'Σάββατο', 'Κυριακή'];
 const SHRT = {off:'Ρεπό', lv:'Άδεια', pf:'Προτίμηση ρεπό', ns:'Δεν μπορώ'}, SHRS = {p:'Σε αναμονή', ok:'Εγκρίθηκε', no:'Απορρίφθηκε'};
 const SHPAL = ['#0a84ff', '#ff9f0a', '#bf5af2', '#30d158', '#ff375f', '#64d2ff', '#ffd60a'];
-const SH = {v:'p', md:'w', wk:'', mo:'', ed:-1, prop:null, per:'w', sd:'', es:''};
+const SH = {v:'p', md:'w', wk:'', mo:'', ed:-1, prop:null, mprop:null, mrep:false, per:'w', sd:'', es:''};
 const SHA = {}, SHC = {};
 const shPad = n => String(n).padStart(2, '0');
 const shIso = d => d.getFullYear() + '-' + shPad(d.getMonth() + 1) + '-' + shPad(d.getDate());
@@ -919,25 +925,31 @@ const shNs = (id, d, t) => !!SHT[t] && S.shreq.some(r => r.e === id && r.date ==
 const shOk = (e, t, d) => e.sh.includes(t) && !shNs(e.id, d, t);
 const shReqLab = r => r.t === 'ns' ? `Δεν μπορώ ${shPad(r.from)}:00–${shPad(r.to)}:00` : (SHRT[r.t] || r.t);
 const shSoft = (id, d) => S.shreq.some(r => r.e === id && r.date === d && r.st === 'ok' && r.t === 'pf');
+const SH_CANT_DAYS = 5, shCantOk = dt => isAdmin() ? dt >= today() : (!!session && Math.round((shPd(dt) - shPd(today())) / 864e5) >= SH_CANT_DAYS);
 const shUnc = o => { let g = 0; for(let h = 8; h < 24; h++) if(!Object.values(o).some(t => t && SHT[t] && shR(t).some(([a, b]) => h >= a && h < b))) g++; return g; };
 
 /* αυτόματη δημιουργία: 2 άτομα ανά ημέρα, κάλυψη 08:00–24:00, δίκαιη κατανομή με βάση 4 εβδομάδες */
-function shHist(k, em){
+function shHist(k, em, T){
   const H = {}; em.forEach(e => H[e.id] = {M:0, A:0, SM:0, SA:0, n:0});
-  for(let j = 1; j <= 4; j++){ const p = shPub(shAdd(k, -7 * j)); if(p) p.forEach(o => { for(const id in o) if(H[id] && o[id] && H[id][o[id]] !== undefined){ H[id][o[id]]++; H[id].n++; } }); }
+  for(let j = 1; j <= 4; j++){ const kk = shAdd(k, -7 * j), p = (T && T[kk]) || shPub(kk); if(p) p.forEach(o => { for(const id in o) if(H[id] && o[id] && H[id][o[id]] !== undefined){ H[id][o[id]]++; H[id].n++; } }); }
   return H;
 }
-function shGen(k){
-  const em = shEmps(), dt = [0, 1, 2, 3, 4, 5, 6].map(i => shAdd(k, i)), H = shHist(k, em), P = {}; let best = null;
+/* T = προσωρινές εβδομάδες (για δημιουργία ολόκληρου μήνα). Οι ημέρες που πέρασαν και έχουν ήδη πρόγραμμα διατηρούνται. */
+function shGen(k, T){
+  const em = shEmps(), dt = [0, 1, 2, 3, 4, 5, 6].map(i => shAdd(k, i)), H = shHist(k, em, T), P = {}; let best = null;
+  const base = shCur(k), FIX = dt.map((x, i) => base && x < today() && base[i] && Object.keys(base[i]).length ? base[i] : null);
   em.forEach(e => P[e.id] = e);
   for(let it = 0; it < 250; it++){
     const d = shBlank(), C = {}, dc = {};
     em.forEach(e => { C[e.id] = {...H[e.id]}; dc[e.id] = 0; });
+    for(let i = 0; i < 7; i++) if(FIX[i]){ d[i] = {...FIX[i]}; for(const id in d[i]) if(C[id]){ dc[id]++; if(C[id][d[i][id]] !== undefined){ C[id][d[i][id]]++; C[id].n++; } } }
     for(let i = 0; i < 7; i++){
+      if(FIX[i]) continue;
       em.filter(e => !e.unav.includes(i) && !shBlocked(e.id, dt[i]) && Object.keys(SHT).some(t => shOk(e, t, dt[i]))).map(e => { let r = 0; for(let j = i - 1; j >= 0 && d[j][e.id]; j--) r++; return [e, dc[e.id] * 2 + (r >= 4 ? r * 3 : 0) + ((e.pref.includes(i) || shSoft(e.id, dt[i])) ? 3 : 0) + Math.random() * 1.5]; })
         .sort((a, b) => a[1] - b[1]).slice(0, 2).forEach(([e]) => { dc[e.id]++; d[i][e.id] = 'M'; });
     }
     for(let i = 0; i < 7; i++){
+      if(FIX[i]) continue;
       const ids = Object.keys(d[i]); if(!ids.length) continue;
       const cs = (id, t) => shOk(P[id], t, dt[i]) ? (C[id][t] + 1) / (C[id].n + 4) + Math.random() * .05 : 9; let pr = null;
       if(ids.length > 1) for(const [p, q] of [['M', 'A'], ['SM', 'SA']]) for(const a of ids) for(const b of ids) if(a !== b){ const c = cs(a, p) + cs(b, q); if(!pr || c < pr.c) pr = {c, a, b, p, q}; }
@@ -951,6 +963,21 @@ function shGen(k){
     if(!best || sc < best.sc) best = {d, sc};
   }
   return best;
+}
+function shMonthWeeks(mo){
+  const f = shPd(mo), last = shIso(new Date(f.getFullYear(), f.getMonth() + 1, 0)), L = [];
+  for(let k = shMon(mo); k <= last; k = shAdd(k, 7)) L.push(k);
+  return L;
+}
+function shGenMonth(mo){
+  const T = {}, out = {}, skipped = [];
+  shMonthWeeks(mo).forEach(k => {
+    const ex = shCur(k);
+    if(shAdd(k, 6) < today()){ if(ex) T[k] = ex; skipped.push([k, 'έχει περάσει']); return; }
+    if(ex && !SH.mrep){ T[k] = ex; skipped.push([k, 'έχει ήδη πρόγραμμα']); return; }
+    const r = shGen(k, T); if(r){ out[k] = r.d; T[k] = r.d; }
+  });
+  return {w:out, skipped};
 }
 function shChk(k, d){
   const w = [];
@@ -985,11 +1012,15 @@ function shSum(d){
   const em = shEmps(); if(!em.length) return '';
   return `<div style="overflow-x:auto"><table class="sh-tbl"><tr><th></th><th>Ημ.</th><th>Ώρες</th><th>Π</th><th>Α</th><th>ΣΠ</th><th>ΣΑ</th></tr>` + em.map(e => { const c = {M:0, A:0, SM:0, SA:0}; let n = 0, h = 0; d.forEach(o => { if(o[e.id] && SHT[o[e.id]]){ c[o[e.id]]++; n++; h += shHrs(o[e.id]); } }); return `<tr><td>${esc(e.name)}</td><td>${n}</td><td>${h}</td><td>${c.M}</td><td>${c.A}</td><td>${c.SM}</td><td>${c.SA}</td></tr>`; }).join('') + `</table></div>`;
 }
+function shDayReq(dt){
+  const ad = isAdmin();
+  return S.shreq.filter(r => r.date === dt && (ad || r.e === me()) && r.st !== 'no').map(r => `<div class="sh-rq"><span>${ad ? esc(memName(r.e) || '?') + ' · ' : ''}${shReqLab(r)} <span class="badge ${r.st === 'p' ? 'warn' : ''}">${SHRS[r.st]}</span></span>${ad && r.st === 'p' ? `<span class="row"><button class="ghost sm" data-sh="dec" data-id="${r.id}" data-s="no" aria-label="Απόρριψη">✕</button><button class="ok sm" data-sh="dec" data-id="${r.id}" data-s="ok">Έγκριση</button></span>` : ''}</div>`).join('');
+}
 function shDay(k, d, i, edit){
   const o = d[i] || {}, ids = shOrder(o), dt = shAdd(k, i), open = edit && SH.ed === i, g = shUnc(o);
   let list = shEmps(); if(open) ids.forEach(id => { if(!list.some(e => e.id === id)){ const e = shE(id); if(e) list.push(e); } });
-  return `<div class="card sh-day${dt === today() ? ' td' : ''}"><div class="row"><div><div class="t">${SHF[i]} <span class="muted">${shFd(dt)}</span></div><div class="by">${ids.length ? ids.length + ' άτομα' : 'Κενή'}${g ? ' · ⚠ κενά ωραρίου' : ''}</div></div>${edit ? `<button class="chip sm" data-sh="ed" data-i="${i}" aria-label="Επεξεργασία ημέρας">✎</button>` : ''}</div>
-  <div class="sh-pills" style="margin-top:8px">${ids.map(id => { const e = shE(id); return shPill(id, o[id], e && (e.unav.includes(i) || shBlocked(id, dt) || !e.sh.includes(o[id]) || shNs(id, dt, o[id]))); }).join('')}</div>
+  return `<div class="card sh-day${dt === today() ? ' td' : ''}"><div class="row"><div><div class="t">${SHF[i]} <span class="muted">${shFd(dt)}</span></div><div class="by">${ids.length ? ids.length + ' άτομα' : 'Κενή'}${g ? ' · ⚠ κενά ωραρίου' : ''}</div></div><div class="row">${shCantOk(dt) ? `<button class="chip sm" data-sh="cant" data-dt="${dt}">🚫 ${isAdmin() ? 'Δεν μπορεί' : 'Δεν μπορώ'}</button>` : ''}${edit ? `<button class="chip sm" data-sh="ed" data-i="${i}" aria-label="Επεξεργασία ημέρας">✎</button>` : ''}</div></div>
+  ${shDayReq(dt)}<div class="sh-pills" style="margin-top:8px">${ids.map(id => { const e = shE(id); return shPill(id, o[id], e && (e.unav.includes(i) || shBlocked(id, dt) || !e.sh.includes(o[id]) || shNs(id, dt, o[id]))); }).join('')}</div>
   ${open ? `<div class="sh-edit">${list.map(e => `<div class="row"><span>${esc(e.name)}</span><select data-shc="set" data-i="${i}" data-e="${esc(e.id)}" aria-label="Βάρδια ${esc(e.name)}"><option value="">Ρεπό</option>${Object.keys(SHT).map(t => `<option value="${t}"${o[e.id] === t ? ' selected' : ''}>${SHT[t][0]} ${shLab(t)}</option>`).join('')}</select></div>`).join('')}</div>` : ''}</div>`;
 }
 function shVWeek(){
@@ -998,23 +1029,34 @@ function shVWeek(){
   if(!shEmps().length) h += `<div class="card muted">Δεν υπάρχουν εργαζόμενοι στο πρόγραμμα. ${ad ? 'Ρύθμισέ τους από την καρτέλα «Ομάδα» (εμφανίζονται μόλις συνδεθούν για πρώτη φορά).' : ''}</div>`;
   if(!d && !ad) return h + empty('Δεν έχει δημοσιευτεί πρόγραμμα για αυτή την εβδομάδα.');
   if(ad){
-    h += SH.prop ? `<div class="sh-bar"><button class="ghost" data-sh="nop">✕ Άκυρο</button><button class="ghost" data-sh="gen">Άλλη πρόταση</button><button class="primary" data-sh="acc">Κράτα αυτή</button></div>`
+    h += SH.prop ? `<div class="sh-bar"><button class="ghost" data-sh="nop">✕ Άκυρο</button><button class="ghost" data-sh="gen">Άλλη πρόταση</button><button class="${SH.prop.regen ? 'ghost' : 'primary'}" data-sh="acc">Κράτα αυτή</button>${SH.prop.regen ? '<button class="primary" data-sh="accpub">Κράτα & δημοσίευση</button>' : ''}</div>`
       : w.dr ? `<div class="sh-bar"><button class="primary" data-sh="pub">Δημοσίευση</button><button class="ghost" data-sh="gen">✨ Νέο</button><button class="danger" data-sh="discard">Απόρριψη πρόχειρου</button></div>`
       : `<div class="sh-bar"><button class="primary" data-sh="gen">✨ Αυτόματο πρόγραμμα</button><button class="ghost" data-sh="copy">Αντιγραφή προηγ. εβδομάδας</button></div>`;
     if(d){ const wr = shChk(k, d);
       h += wr.length ? `<details class="card sh-det"><summary class="owe">⚠ ${wr.length} προειδοποιήσεις</summary>${wr.map(x => `<div class="sh-w">${esc(x)}</div>`).join('')}</details>` : `<div class="card pos">✓ Χωρίς προειδοποιήσεις</div>`;
       h += `<details class="card sh-det"><summary>Σύνοψη ωρών</summary>${shSum(d)}</details>`; }
-    if(SH.prop) h += `<div class="muted" style="margin:0 2px 8px">Προσωρινή πρόταση — δεν επηρεάζει το δημοσιευμένο πρόγραμμα.</div>`;
+    if(SH.prop) h += `<div class="muted" style="margin:0 2px 8px">${SH.prop.regen ? 'Νέο πρόγραμμα με βάση το αίτημα' : 'Προσωρινή πρόταση'} — δεν επηρεάζει το δημοσιευμένο πρόγραμμα μέχρι να το κρατήσεις.</div>`;
   } else h += `<div style="margin-bottom:10px"><span class="badge">${shStatus(k)}</span></div>`;
   return h + [0, 1, 2, 3, 4, 5, 6].map(i => shDay(k, d || shBlank(), i, ad && !SH.prop)).join('');
+}
+function shMBar(f){
+  if(!isAdmin()) return '';
+  const mp = SH.mprop, drafts = shMonthWeeks(SH.mo).filter(k => (shWeek(k) || {}).dr).length;
+  if(!mp) return `<div class="sh-bar"><button class="primary" data-sh="mgen">✨ Αυτόματο πρόγραμμα μήνα</button>${drafts ? `<button class="ghost" data-sh="mpub">Δημοσίευση πρόχειρων (${drafts})</button>` : ''}</div>`;
+  const n = Object.keys(mp.w).length, all = shMonthWeeks(SH.mo);
+  return `<div class="sh-bar"><button class="ghost" data-sh="mnop">✕ Άκυρο</button><button class="ghost" data-sh="mgen">Άλλη πρόταση</button><button class="primary" data-sh="macc">Κράτα ${n} ${n === 1 ? 'εβδομάδα' : 'εβδομάδες'}</button></div>
+  <div class="tags" style="margin-bottom:8px"><button type="button" class="chip tg ${SH.mrep ? 'on' : ''}" data-sh="mrep">Αντικατάσταση και των εβδομάδων που έχουν ήδη πρόγραμμα</button></div>
+  <div class="card" style="padding-top:4px;padding-bottom:4px">${all.map(k => { const d = mp.w[k], sk = mp.skipped.find(x => x[0] === k), wr = d ? shChk(k, d).length : 0;
+    return `<div class="sh-wl"><span>${shFd(k)} – ${shFd(shAdd(k, 6))}</span><span>${d ? (wr ? `<span class="badge warn">⚠ ${wr}</span>` : '<span class="badge">✓ νέο</span>') : `<span class="muted">παραλείπεται (${sk ? sk[1] : '—'})</span>`}</span></div>`; }).join('')}</div>
+  <div class="muted" style="margin:0 2px 8px">Προσωρινή πρόταση για όλο τον μήνα — δεν αλλάζει τίποτα μέχρι να την κρατήσεις. Οι εβδομάδες αποθηκεύονται ως πρόχειρα και τις δημοσιεύεις όταν θες.</div>`;
 }
 function shVMonth(){
   const f = shPd(SH.mo), off = (f.getDay() + 6) % 7, n = new Date(f.getFullYear(), f.getMonth() + 1, 0).getDate(); let c = SHN.map(x => `<b>${x}</b>`).join('') + '<i></i>'.repeat(off);
   for(let j = 1; j <= n; j++){
-    const dt = shIso(new Date(f.getFullYear(), f.getMonth(), j)), p = shCur(shMon(dt)), o = p ? p[shDi(dt)] || {} : {}, ids = Object.keys(o);
+    const dt = shIso(new Date(f.getFullYear(), f.getMonth(), j)), p = (SH.mprop && SH.mprop.w[shMon(dt)]) || shCur(shMon(dt)), o = p ? p[shDi(dt)] || {} : {}, ids = Object.keys(o);
     c += `<button class="sh-mc${dt === today() ? ' td' : ''}${o[me()] ? ' mine' : ''}" data-sh="day" data-dt="${dt}">${j}<span class="sh-dots">${ids.slice(0, 6).map(id => `<u style="background:${shCol(id)}"></u>`).join('')}</span></button>`;
   }
-  return shSeg() + `<div class="sh-wk"><button class="chip sm" data-sh="mnav" data-d="-1" aria-label="Προηγούμενος μήνας">‹</button><b style="text-transform:capitalize">${f.toLocaleDateString('el-GR', {month:'long', year:'numeric'})}</b><button class="chip sm" data-sh="mnav" data-d="1" aria-label="Επόμενος μήνας">›</button></div><div class="sh-cal">${c}</div>`
+  return shSeg() + shMBar(f) + `<div class="sh-wk"><button class="chip sm" data-sh="mnav" data-d="-1" aria-label="Προηγούμενος μήνας">‹</button><b style="text-transform:capitalize">${f.toLocaleDateString('el-GR', {month:'long', year:'numeric'})}</b><button class="chip sm" data-sh="mnav" data-d="1" aria-label="Επόμενος μήνας">›</button></div><div class="sh-cal">${c}</div>`
     + `<div class="sh-pills">${shEmps().map(e => `<span class="sh-pill" style="--c:${shCol(e.id)}"><i></i>${esc(e.name)}</span>`).join('')}</div>`;
 }
 const shChips = (id, k, vals, keys, lab) => `<div class="tags">${keys.map(v => `<button type="button" class="chip tg ${vals.includes(v) ? 'on' : ''}" data-sh="ptog" data-id="${esc(id)}" data-k="${k}" data-v="${v}">${lab(v)}</button>`).join('')}</div>`;
@@ -1099,12 +1141,12 @@ SHA.rename = async d => {
 };
 SHC.rtype = el => { const f = el.closest('form').querySelector('.sh-ns'); if(f) f.style.display = el.value === 'ns' ? '' : 'none'; };
 SHC.rpre = el => { if(!el.value) return; const [a, b] = el.value.split('-'), f = el.closest('form'); f.elements.from.value = a; f.elements.to.value = b; };
-SHA.view = d => { SH.v = d.v; SH.ed = -1; SH.es = ''; SH.prop = null; render(); };
-SHA.md = d => { SH.md = d.v; if(d.v === 'm') SH.mo = shAdd(SH.wk, 3).slice(0, 8) + '01'; render(); };
+SHA.view = d => { SH.v = d.v; SH.ed = -1; SH.es = ''; SH.prop = null; SH.mprop = null; render(); };
+SHA.md = d => { SH.md = d.v; SH.mprop = null; if(d.v === 'm') SH.mo = shAdd(SH.wk, 3).slice(0, 8) + '01'; render(); };
 SHA.wnav = d => { SH.wk = shAdd(SH.wk, 7 * +d.d); SH.prop = null; SH.ed = -1; render(); };
-SHA.mnav = d => { const f = shPd(SH.mo); SH.mo = shIso(new Date(f.getFullYear(), f.getMonth() + +d.d, 1)); render(); };
-SHA.day = d => { SH.wk = shMon(d.dt); SH.md = 'w'; SH.ed = -1; render(); window.scrollTo(0, 0); };
-SHC.jd = el => { if(el.value){ SH.wk = shMon(el.value); SH.md = 'w'; SH.prop = null; SH.ed = -1; render(); } };
+SHA.mnav = d => { SH.mprop = null; const f = shPd(SH.mo); SH.mo = shIso(new Date(f.getFullYear(), f.getMonth() + +d.d, 1)); render(); };
+SHA.day = d => { SH.mprop = null; SH.wk = shMon(d.dt); SH.md = 'w'; SH.ed = -1; render(); window.scrollTo(0, 0); };
+SHC.jd = el => { if(el.value){ SH.mprop = null; SH.wk = shMon(el.value); SH.md = 'w'; SH.prop = null; SH.ed = -1; render(); } };
 SHA.ed = d => { SH.ed = SH.ed === +d.i ? -1 : +d.i; render(); };
 SHC.set = el => {
   const w = shGetW(SH.wk); let d = shParse(w.dr) || shParse(w.pub) || shBlank();
@@ -1114,6 +1156,43 @@ SHC.set = el => {
   if(el.value && e && (e.unav.includes(i) || shBlocked(id, shAdd(SH.wk, i)) || !e.sh.includes(el.value) || shNs(id, shAdd(SH.wk, i), el.value))) toast('Προειδοποίηση: παραβίαση περιορισμού για ' + e.name);
 };
 SHA.gen = () => { if(!shEmps().length) return toast('Δεν υπάρχουν εργαζόμενοι στο πρόγραμμα'); SH.prop = shGen(SH.wk); SH.ed = -1; render(); };
+SHA.accpub = () => { if(!SH.prop) return; shGetW(SH.wk).dr = JSON.stringify(SH.prop.d); SH.prop = null; SHA.pub(); };
+SHA.mgen = () => { if(!shEmps().length) return toast('Δεν υπάρχουν εργαζόμενοι στο πρόγραμμα'); const r = shGenMonth(SH.mo); if(!Object.keys(r.w).length){ SH.mprop = null; render(); return toast('Δεν υπάρχουν εβδομάδες για δημιουργία. Ενεργοποίησε την «Αντικατάσταση» για να ξαναφτιαχτούν και όσες έχουν πρόγραμμα'); } SH.mprop = r; render(); };
+SHA.mrep = () => { SH.mrep = !SH.mrep; SHA.mgen(); };
+SHA.mnop = () => { SH.mprop = null; render(); };
+SHA.macc = () => { if(!SH.mprop) return; const ks = Object.keys(SH.mprop.w); ks.forEach(k => { shGetW(k).dr = JSON.stringify(SH.mprop.w[k]); }); SH.mprop = null; shDone(ks.length + (ks.length === 1 ? ' εβδομάδα αποθηκεύτηκε' : ' εβδομάδες αποθηκεύτηκαν') + ' ως πρόχειρα'); };
+SHA.mpub = async () => {
+  const ks = shMonthWeeks(SH.mo).filter(k => (shWeek(k) || {}).dr); if(!ks.length) return;
+  if(!await ask('Να δημοσιευτούν τα πρόχειρα ' + ks.length + ' εβδομάδων του μήνα;', 'Δημοσίευση')) return;
+  ks.forEach(k => { const w = shWeek(k); w.pub = w.dr; delete w.dr; });
+  addNotif('all', 'Δημοσιεύθηκε το πρόγραμμα βαρδιών ' + shFd(ks[0]) + ' – ' + shFd(shAdd(ks[ks.length - 1], 6)));
+  shDone('Το πρόγραμμα δημοσιεύθηκε');
+};
+/* «Δεν μπορώ» πάνω σε ημέρα + νέο πρόγραμμα από την αρχή μετά την έγκριση */
+async function shRegen(date){
+  if(!isAdmin() || date < today()) return;
+  const k = shMon(date);
+  if(!await ask('Να ξαναφτιαχτεί το πρόγραμμα της εβδομάδας ' + shFd(k) + ' – ' + shFd(shAdd(k, 6)) + ' από την αρχή, λαμβάνοντας υπόψη το αίτημα;', 'Ναι, νέο πρόγραμμα')) return;
+  if(!shEmps().length) return toast('Δεν υπάρχουν εργαζόμενοι στο πρόγραμμα');
+  SH.v = 'p'; SH.md = 'w'; SH.wk = k; SH.ed = -1; SH.mprop = null; SH.prop = shGen(k); SH.prop.regen = true; render(); window.scrollTo(0, 0);
+}
+SHA.cant = async d => {
+  const dt = d.dt, ad = isAdmin(); if(!dt || !shCantOk(dt)) return toast('Το «Δεν μπορώ» δηλώνεται μέχρι ' + SH_CANT_DAYS + ' ημέρες πριν');
+  const emps = shEmps(); if(ad && !emps.length) return toast('Δεν υπάρχουν εργαζόμενοι στο πρόγραμμα');
+  const i = shDi(dt), fields = [];
+  if(ad) fields.push({name:'e', label:'Εργαζόμενος', options:emps.map(e => [e.id, e.name])});
+  fields.push({name:'pre', label:'Ποιες ώρες δεν μπορεί', options:[['8-24', 'Όλη μέρα (08:00–24:00)'], ['8-16', 'Πρωινή (08:00–16:00)'], ['16-24', 'Απογευματινή (16:00–24:00)'], ['x', 'Άλλες ώρες (από–έως παρακάτω)']]},
+    {name:'from', label:'Από ώρα (μόνο για «Άλλες ώρες»)', type:'number', inputmode:'numeric'}, {name:'to', label:'Έως ώρα', type:'number', inputmode:'numeric'});
+  const v = await formModal((ad ? 'Δεν μπορεί – ' : 'Δεν μπορώ – ') + SHF[i] + ' ' + shFd(dt), fields, {pre:'8-24', from:'8', to:'16'}, ad ? 'Καταχώρηση' : 'Αποστολή αιτήματος');
+  if(!v) return;
+  const [a, b] = v.pre === 'x' ? [Math.round(+v.from), Math.round(+v.to)] : v.pre.split('-').map(Number);
+  if(!(a >= 0 && b <= 24 && b > a)) return toast('Η λήξη πρέπει να είναι μετά την έναρξη');
+  const e = ad ? v.e : me(), o = {id:uid(), e, date:dt, t:'ns', from:a, to:b, st:ad ? 'ok' : 'p', by:who(), at:Date.now()};
+  if(S.shreq.some(r => r.e === e && r.date === dt && r.t === 'ns' && r.st !== 'no' && r.from === a && r.to === b)) return toast('Υπάρχει ήδη τέτοιο αίτημα');
+  S.shreq.push(o);
+  if(ad){ if(e !== me()) addNotif(e, `Καταχωρήθηκε: ${shReqLab(o)} ${dd(dt)}`); shDone('Καταχωρήθηκε'); shRegen(dt); }
+  else { addNotif('admin', `${who() || 'Χρήστης'}: νέο αίτημα ${shReqLab(o)} ${dd(dt)}`); shDone('Το αίτημα στάλθηκε'); }
+};
 SHA.nop = () => { SH.prop = null; render(); };
 SHA.acc = () => { if(!SH.prop) return; shGetW(SH.wk).dr = JSON.stringify(SH.prop.d); SH.prop = null; shDone('Αποθηκεύτηκε ως πρόχειρο'); };
 SHA.copy = () => { const k = shAdd(SH.wk, -7), s = shDraft(k) || shPub(k); if(!s) return toast('Δεν υπάρχει πρόγραμμα την προηγούμενη εβδομάδα'); shGetW(SH.wk).dr = JSON.stringify(s); shDone('Αντιγράφηκε ως πρόχειρο'); };
@@ -1124,7 +1203,7 @@ SHA.pub = () => {
   addNotif('all', 'Δημοσιεύθηκε το πρόγραμμα βαρδιών ' + shFd(SH.wk) + ' – ' + shFd(shAdd(SH.wk, 6)));
   shDone('Το πρόγραμμα δημοσιεύθηκε');
 };
-SHA.dec = d => { const r = S.shreq.find(x => x.id === d.id); if(!r) return; r.st = d.s; addNotif(r.e, `Το αίτημά σου (${shReqLab(r)} ${dd(r.date)}) ${d.s === 'ok' ? 'εγκρίθηκε' : 'απορρίφθηκε'}`); shDone(); };
+SHA.dec = d => { const r = S.shreq.find(x => x.id === d.id); if(!r) return; r.st = d.s; addNotif(r.e, `Το αίτημά σου (${shReqLab(r)} ${dd(r.date)}) ${d.s === 'ok' ? 'εγκρίθηκε' : 'απορρίφθηκε'}`); shDone(); if(d.s === 'ok') shRegen(r.date); };
 SHA.rdel = async d => { if(!await ask('Διαγραφή αιτήματος;', 'Διαγραφή')) return; S.shreq = S.shreq.filter(x => x.id !== d.id); shDone(); };
 SHA.per = d => { SH.per = d.v; render(); };
 SHA.snav = d => { const t = shPd(SH.sd), n = +d.d; SH.sd = SH.per === 'w' ? shAdd(SH.sd, 7 * n) : shIso(new Date(t.getFullYear() + (SH.per === 'y' ? n : 0), t.getMonth() + (SH.per === 'm' ? n : 0), 1)); render(); };
@@ -1150,6 +1229,7 @@ document.addEventListener('submit', ev => {
   const f = ev.target.closest('form[data-shform]'); if(!f) return; ev.preventDefault();
   const fd = new FormData(f), date = fd.get('date'), t = fd.get('t'); if(!date) return toast('Επίλεξε ημερομηνία');
   const o = {id:uid(), e:me(), date, t, st:'p', by:who(), at:Date.now()};
+  if(t === 'ns' && !shCantOk(date)) return toast('Το «Δεν μπορώ» δηλώνεται μέχρι ' + SH_CANT_DAYS + ' ημέρες πριν');
   if(t === 'ns'){ o.from = Math.round(+fd.get('from')); o.to = Math.round(+fd.get('to')); if(!(o.from >= 0 && o.to <= 24 && o.to > o.from)) return toast('Η λήξη πρέπει να είναι μετά την έναρξη'); }
   if(S.shreq.some(r => r.e === me() && r.date === date && r.t === t && r.st === 'p' && r.from === o.from && r.to === o.to)) return toast('Υπάρχει ήδη τέτοιο αίτημα');
   S.shreq.push(o);
