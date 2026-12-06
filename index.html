@@ -914,7 +914,7 @@ const shCur = k => isAdmin() ? (shDraft(k) || shPub(k)) : shPub(k);
 /* εργαζόμενοι = μέλη της εφαρμογής + προφίλ βαρδιών */
 const shProf = id => {
   const p = S.shprof.find(x => x.id === id) || {}, L = s => String(s ?? '').split(',').filter(x => x !== '');
-  return {sh:p.sh === undefined ? Object.keys(SHT) : L(p.sh).filter(t => SHT[t]), unav:L(p.unav).map(Number), pref:L(p.pref).map(Number), on:p.on === undefined ? true : !!p.on};
+  return {sh:p.sh === undefined ? Object.keys(SHT) : L(p.sh).filter(t => SHT[t]), unav:L(p.unav).map(Number), pref:L(p.pref).map(Number), on:p.on === undefined ? true : !!p.on, nd:Math.max(0, Math.min(7, Math.round(+p.nd) || 0))};
 };
 const shSetProf = (id, patch) => { let p = S.shprof.find(x => x.id === id); if(!p){ p = {id}; S.shprof.push(p); } Object.assign(p, patch); };
 const shE = id => { const m = S.members.find(x => x.id === id); return m ? {id, name:m.name, ...shProf(id)} : null; };
@@ -926,6 +926,7 @@ const shOk = (e, t, d) => e.sh.includes(t) && !shNs(e.id, d, t);
 const shReqLab = r => r.t === 'ns' ? `Δεν μπορώ ${shPad(r.from)}:00–${shPad(r.to)}:00` : (SHRT[r.t] || r.t);
 const shSoft = (id, d) => S.shreq.some(r => r.e === id && r.date === d && r.st === 'ok' && r.t === 'pf');
 const SH_CANT_DAYS = 5, shCantOk = dt => isAdmin() ? dt >= today() : (!!session && Math.round((shPd(dt) - shPd(today())) / 864e5) >= SH_CANT_DAYS);
+const shEve = t => t === 'A' || t === 'SA', shMor = t => t === 'M' || t === 'SM', shRule = (d, i, id) => i === 6 && !!d[5] && shEve(d[5][id]) && shMor((d[6] || {})[id]);
 const shUnc = o => { let g = 0; for(let h = 8; h < 24; h++) if(!Object.values(o).some(t => t && SHT[t] && shR(t).some(([a, b]) => h >= a && h < b))) g++; return g; };
 
 /* αυτόματη δημιουργία: 2 άτομα ανά ημέρα, κάλυψη 08:00–24:00, δίκαιη κατανομή με βάση 4 εβδομάδες */
@@ -945,13 +946,13 @@ function shGen(k, T){
     for(let i = 0; i < 7; i++) if(FIX[i]){ d[i] = {...FIX[i]}; for(const id in d[i]) if(C[id]){ dc[id]++; if(C[id][d[i][id]] !== undefined){ C[id][d[i][id]]++; C[id].n++; } } }
     for(let i = 0; i < 7; i++){
       if(FIX[i]) continue;
-      em.filter(e => !e.unav.includes(i) && !shBlocked(e.id, dt[i]) && Object.keys(SHT).some(t => shOk(e, t, dt[i]))).map(e => { let r = 0; for(let j = i - 1; j >= 0 && d[j][e.id]; j--) r++; return [e, dc[e.id] * 2 + (r >= 4 ? r * 3 : 0) + ((e.pref.includes(i) || shSoft(e.id, dt[i])) ? 3 : 0) + Math.random() * 1.5]; })
+      em.filter(e => !(e.nd && dc[e.id] >= e.nd) && !e.unav.includes(i) && !shBlocked(e.id, dt[i]) && Object.keys(SHT).some(t => shOk(e, t, dt[i]))).map(e => { let r = 0; for(let j = i - 1; j >= 0 && d[j][e.id]; j--) r++; return [e, dc[e.id] * 2 + (r >= 4 ? r * 3 : 0) + (i === 6 && d[5][e.id] ? 2 : 0) - (e.nd && e.nd > dc[e.id] ? 3 * (e.nd - dc[e.id]) / (7 - i) : 0) + ((e.pref.includes(i) || shSoft(e.id, dt[i])) ? 3 : 0) + Math.random() * 1.5]; })
         .sort((a, b) => a[1] - b[1]).slice(0, 2).forEach(([e]) => { dc[e.id]++; d[i][e.id] = 'M'; });
     }
     for(let i = 0; i < 7; i++){
       if(FIX[i]) continue;
       const ids = Object.keys(d[i]); if(!ids.length) continue;
-      const cs = (id, t) => shOk(P[id], t, dt[i]) ? (C[id][t] + 1) / (C[id].n + 4) + Math.random() * .05 : 9; let pr = null;
+      const cs = (id, t) => shOk(P[id], t, dt[i]) && !(i === 6 && shMor(t) && shEve(d[5][id])) ? (C[id][t] + 1) / (C[id].n + 4) + Math.random() * .05 : 9; let pr = null;
       if(ids.length > 1) for(const [p, q] of [['M', 'A'], ['SM', 'SA']]) for(const a of ids) for(const b of ids) if(a !== b){ const c = cs(a, p) + cs(b, q); if(!pr || c < pr.c) pr = {c, a, b, p, q}; }
       const as = {}; if(pr && pr.c < 9){ as[pr.a] = pr.p; as[pr.b] = pr.q; }
       for(const id of ids) if(!as[id]){ let bt = 'M', bc = 99; for(const t in SHT){ const c = cs(id, t); if(c < bc){ bc = c; bt = t; } } as[id] = bt; }
@@ -960,13 +961,14 @@ function shGen(k, T){
     let sc = 0; d.forEach(o => sc += shUnc(o) * 1000);
     for(const t in SHT){ const v = em.map(e => (C[e.id][t] + 1) / (C[e.id].n + 4)), m = v.reduce((a, b) => a + b, 0) / v.length; sc += v.reduce((a, b) => a + (b - m) ** 2, 0) * 500; }
     em.forEach(e => { let r = 0; for(let i = 0; i < 7; i++){ r = d[i][e.id] ? r + 1 : 0; if(r > 5) sc += 5; if(d[i][e.id] && (e.pref.includes(i) || shSoft(e.id, dt[i]))) sc += 2; } });
+    em.forEach(e => { if(e.nd){ let n = 0; d.forEach(o => { if(o[e.id]) n++; }); if(n < e.nd) sc += (e.nd - n) * 60; } });
     if(!best || sc < best.sc) best = {d, sc};
   }
   return best;
 }
 function shViol(k, d){
   let n = 0;
-  d.forEach((o, i) => { for(const id in o){ const e = shE(id); if(e && (e.unav.includes(i) || shBlocked(id, shAdd(k, i)) || !e.sh.includes(o[id]) || shNs(id, shAdd(k, i), o[id]))) n++; } });
+  d.forEach((o, i) => { for(const id in o){ const e = shE(id); if(e && (e.unav.includes(i) || shBlocked(id, shAdd(k, i)) || !e.sh.includes(o[id]) || shNs(id, shAdd(k, i), o[id]) || shRule(d, i, id))) n++; } });
   return n;
 }
 function shMonthWeeks(mo){
@@ -990,10 +992,11 @@ function shChk(k, d){
     const g = shUnc(o); if(g) w.push(`${SHN[i]}: ${g} ακάλυπτες ώρες`);
     for(const id in o){ const e = shE(id); if(!e) continue;
       if(e.unav.includes(i) || shBlocked(id, shAdd(k, i))) w.push(`${e.name}: μη διαθέσιμος ${SHN[i]}`);
-      if(!e.sh.includes(o[id])) w.push(`${e.name}: μη επιτρεπτή βάρδια ${SHN[i]}`);
+      if(!e.sh.includes(o[id]) || shRule(d, i, id)) w.push(`${e.name}: μη επιτρεπτή βάρδια ${SHN[i]}`);
       if(shNs(id, shAdd(k, i), o[id])) w.push(`${e.name}: δεν μπορεί τις ώρες της βάρδιας ${SHN[i]}`); }
   });
   shEmps().forEach(e => { let r = 0; d.forEach(o => { r = o[e.id] ? r + 1 : 0; if(r === 6) w.push(`${e.name}: 6 συνεχόμενες ημέρες`); }); });
+  shEmps().forEach(e => { if(!e.nd) return; const n = d.filter(o => o[e.id]).length; if(n !== e.nd) w.push(`${e.name}: ${n} ημέρες αντί για ${e.nd}`); });
   return w;
 }
 
@@ -1025,7 +1028,7 @@ function shDay(k, d, i, edit){
   const o = d[i] || {}, ids = shOrder(o), dt = shAdd(k, i), open = edit && SH.ed === i, g = shUnc(o);
   let list = shEmps(); if(open) ids.forEach(id => { if(!list.some(e => e.id === id)){ const e = shE(id); if(e) list.push(e); } });
   return `<div class="card sh-day${dt === today() ? ' td' : ''}"><div class="row"><div><div class="t">${SHF[i]} <span class="muted">${shFd(dt)}</span></div><div class="by">${ids.length ? ids.length + ' άτομα' : 'Κενή'}${g ? ' · ⚠ κενά ωραρίου' : ''}</div></div><div class="row">${shCantOk(dt) ? `<button class="chip sm" data-sh="cant" data-dt="${dt}">🚫 ${isAdmin() ? 'Δεν μπορεί' : 'Δεν μπορώ'}</button>` : ''}${edit ? `<button class="chip sm" data-sh="ed" data-i="${i}" aria-label="Επεξεργασία ημέρας">✎</button>` : ''}</div></div>
-  ${shDayReq(dt)}<div class="sh-pills" style="margin-top:8px">${ids.map(id => { const e = shE(id); return shPill(id, o[id], e && (e.unav.includes(i) || shBlocked(id, dt) || !e.sh.includes(o[id]) || shNs(id, dt, o[id]))); }).join('')}</div>
+  ${shDayReq(dt)}<div class="sh-pills" style="margin-top:8px">${ids.map(id => { const e = shE(id); return shPill(id, o[id], e && (e.unav.includes(i) || shBlocked(id, dt) || !e.sh.includes(o[id]) || shNs(id, dt, o[id]) || shRule(d, i, id))); }).join('')}</div>
   ${open ? `<div class="sh-edit">${list.map(e => `<div class="row"><span>${esc(e.name)}</span><select data-shc="set" data-i="${i}" data-e="${esc(e.id)}" aria-label="Βάρδια ${esc(e.name)}"><option value="">Ρεπό</option>${Object.keys(SHT).map(t => `<option value="${t}"${o[e.id] === t ? ' selected' : ''}>${SHT[t][0]} ${shLab(t)}</option>`).join('')}</select></div>`).join('')}</div>` : ''}</div>`;
 }
 function shVWeek(){
@@ -1035,8 +1038,8 @@ function shVWeek(){
   if(!d && !ad) return h + empty('Δεν έχει δημοσιευτεί πρόγραμμα για αυτή την εβδομάδα.');
   if(ad){
     h += SH.prop ? `<div class="sh-bar"><button class="ghost" data-sh="nop">✕ Άκυρο</button><button class="ghost" data-sh="gen">Άλλη πρόταση</button><button class="${SH.prop.regen ? 'ghost' : 'primary'}" data-sh="acc">Κράτα αυτή</button>${SH.prop.regen ? '<button class="primary" data-sh="accpub">Κράτα & δημοσίευση</button>' : ''}</div>`
-      : w.dr ? `<div class="sh-bar"><button class="primary" data-sh="pub">Δημοσίευση</button><button class="ghost" data-sh="gen">✨ Νέο</button><button class="danger" data-sh="discard">Απόρριψη πρόχειρου</button></div>`
-      : `<div class="sh-bar"><button class="primary" data-sh="gen">✨ Αυτόματο πρόγραμμα</button><button class="ghost" data-sh="copy">Αντιγραφή προηγ. εβδομάδας</button></div>`;
+      : w.dr ? `<div class="sh-bar"><button class="primary" data-sh="pub">Δημοσίευση</button><button class="ghost" data-sh="gen">✨ Νέο</button><button class="ghost" data-sh="clr">🧹 Καθαρισμός</button><button class="danger" data-sh="discard">Απόρριψη πρόχειρου</button></div>`
+      : `<div class="sh-bar"><button class="primary" data-sh="gen">✨ Αυτόματο πρόγραμμα</button><button class="ghost" data-sh="copy">Αντιγραφή προηγ. εβδομάδας</button>${d ? '<button class="ghost" data-sh="clr">🧹 Καθαρισμός</button>' : ''}</div>`;
     if(d && !SH.prop && shViol(k, d)) h += `<div class="sh-bar"><button class="primary" data-sh="fix">🔧 Ξαναφτιάξε το πρόγραμμα χωρίς παραβιάσεις</button></div>`;
     if(d){ const wr = shChk(k, d);
       h += wr.length ? `<details class="card sh-det"><summary class="owe">⚠ ${wr.length} προειδοποιήσεις</summary>${wr.map(x => `<div class="sh-w">${esc(x)}</div>`).join('')}</details>` : `<div class="card pos">✓ Χωρίς προειδοποιήσεις</div>`;
@@ -1048,7 +1051,7 @@ function shVWeek(){
 function shMBar(f){
   if(!isAdmin()) return '';
   const mp = SH.mprop, drafts = shMonthWeeks(SH.mo).filter(k => (shWeek(k) || {}).dr).length;
-  if(!mp) return `<div class="sh-bar"><button class="primary" data-sh="mgen">✨ Αυτόματο πρόγραμμα μήνα</button>${drafts ? `<button class="ghost" data-sh="mpub">Δημοσίευση πρόχειρων (${drafts})</button>` : ''}</div>`;
+  if(!mp) return `<div class="sh-bar"><button class="primary" data-sh="mgen">✨ Αυτόματο πρόγραμμα μήνα</button><button class="ghost" data-sh="mclr">🧹 Καθαρισμός μήνα</button>${drafts ? `<button class="ghost" data-sh="mpub">Δημοσίευση πρόχειρων (${drafts})</button>` : ''}</div>`;
   const n = Object.keys(mp.w).length, all = shMonthWeeks(SH.mo);
   return `<div class="sh-bar"><button class="ghost" data-sh="mnop">✕ Άκυρο</button><button class="ghost" data-sh="mgen">Άλλη πρόταση</button><button class="primary" data-sh="macc">Κράτα ${n} ${n === 1 ? 'εβδομάδα' : 'εβδομάδες'}</button></div>
   <div class="tags" style="margin-bottom:8px"><button type="button" class="chip tg ${SH.mrep ? 'on' : ''}" data-sh="mrep">Αντικατάσταση και των εβδομάδων που έχουν ήδη πρόγραμμα</button></div>
@@ -1100,8 +1103,9 @@ function shVTeam(){
   if(!l.length) return empty('Οι εργαζόμενοι εμφανίζονται εδώ μόλις συνδεθούν για πρώτη φορά στην εφαρμογή.');
   return `<div class="muted" style="margin:0 2px 10px">Διάλεξε ποιοι μπαίνουν στο πρόγραμμα και τι ισχύει για τον καθένα. Οι λογαριασμοί φτιάχνονται από Μενού → Ρυθμίσεις.</div>` + l.map(m => {
     const p = shProf(m.id), open = SH.es === m.id;
-    return `<div class="card"><div class="row"><div class="row" style="justify-content:flex-start;gap:10px"><span class="av">${esc((m.name || '?').slice(0, 1).toUpperCase())}</span><div><div class="t"><span class="sh-dot" style="background:${shCol(m.id)}"></span>${esc(m.name)}</div><div class="by">${p.on ? 'Στο πρόγραμμα' : 'Εκτός προγράμματος'}</div></div></div><button class="chip sm" data-sh="pedit" data-id="${esc(m.id)}" aria-label="Επεξεργασία">✎</button></div>
+    return `<div class="card"><div class="row"><div class="row" style="justify-content:flex-start;gap:10px"><span class="av">${esc((m.name || '?').slice(0, 1).toUpperCase())}</span><div><div class="t"><span class="sh-dot" style="background:${shCol(m.id)}"></span>${esc(m.name)}</div><div class="by">${p.on ? 'Στο πρόγραμμα' : 'Εκτός προγράμματος'}${p.on && p.nd ? ' · ' + p.nd + ' ημέρες/εβδομάδα' : ''}</div></div></div><button class="chip sm" data-sh="pedit" data-id="${esc(m.id)}" aria-label="Επεξεργασία">✎</button></div>
     ${open ? `<div style="margin-top:10px"><div class="tags"><button type="button" class="chip tg ${p.on ? 'on' : ''}" data-sh="pon" data-id="${esc(m.id)}">Συμμετέχει στο πρόγραμμα</button></div>
+      <div class="muted" style="margin:6px 0">Ημέρες εργασίας ανά εβδομάδα (κενό = χωρίς όριο· οι μέρες επιλέγονται αυτόματα)</div><div class="sh-hrs"><input type="number" inputmode="numeric" min="1" max="7" data-shc="nd" data-id="${esc(m.id)}" value="${p.nd || ''}" placeholder="π.χ. 4" aria-label="Ημέρες ανά εβδομάδα"></div>
       <div class="muted" style="margin:6px 0">Επιτρεπόμενες βάρδιες</div>${shChips(m.id, 'sh', p.sh, Object.keys(SHT), v => SHT[v][0])}
       <div class="muted" style="margin:6px 0">Μέρες που ΔΕΝ μπορεί να εργαστεί</div>${shChips(m.id, 'unav', p.unav, shDayKeys, v => SHN[v])}
       <div class="muted" style="margin:6px 0">Προτιμώμενα ρεπό (μη υποχρεωτικά)</div>${shChips(m.id, 'pref', p.pref, shDayKeys, v => SHN[v])}</div>` : ''}</div>`;
@@ -1159,9 +1163,20 @@ SHC.set = el => {
   const i = +el.dataset.i, id = el.dataset.e, e = shE(id);
   if(el.value) d[i][id] = el.value; else delete d[i][id];
   w.dr = JSON.stringify(d); save(); render();
-  if(el.value && e && (e.unav.includes(i) || shBlocked(id, shAdd(SH.wk, i)) || !e.sh.includes(el.value) || shNs(id, shAdd(SH.wk, i), el.value))) toast('Προειδοποίηση: παραβίαση περιορισμού για ' + e.name);
+  if(el.value && e && (e.unav.includes(i) || shBlocked(id, shAdd(SH.wk, i)) || !e.sh.includes(el.value) || shNs(id, shAdd(SH.wk, i), el.value) || shRule(d, i, id))) toast('Προειδοποίηση: παραβίαση περιορισμού για ' + e.name);
 };
 SHA.gen = () => { if(!shEmps().length) return toast('Δεν υπάρχουν εργαζόμενοι στο πρόγραμμα'); SH.prop = shGen(SH.wk); SH.ed = -1; render(); };
+const shClr = k => { const b = shCur(k) || shBlank(); shGetW(k).dr = JSON.stringify(b.map((o, i) => shAdd(k, i) < today() ? o : {})); };
+SHA.clr = async () => {
+  if(!isAdmin() || !await ask('Να καθαριστεί το πρόγραμμα της εβδομάδας ' + shFd(SH.wk) + ' – ' + shFd(shAdd(SH.wk, 6)) + ' για να το φτιάξεις από την αρχή;', 'Καθαρισμός')) return;
+  shClr(SH.wk); SH.prop = null; SH.ed = -1; shDone('Το πρόγραμμα καθαρίστηκε');
+};
+SHA.mclr = async () => {
+  if(!isAdmin()) return;
+  const ks = shMonthWeeks(SH.mo).filter(k => shAdd(k, 6) >= today());
+  if(!ks.length || !await ask('Να καθαριστεί το πρόγραμμα όλου του μήνα (εκτός από ημέρες που έχουν περάσει);', 'Καθαρισμός')) return;
+  ks.forEach(shClr); SH.mprop = null; shDone('Το πρόγραμμα του μήνα καθαρίστηκε');
+};
 SHA.fix = () => shRegen(SH.wk);
 SHA.accpub = () => { if(!SH.prop) return; shGetW(SH.wk).dr = JSON.stringify(SH.prop.d); SH.prop = null; SHA.pub(); };
 SHA.mgen = () => { if(!shEmps().length) return toast('Δεν υπάρχουν εργαζόμενοι στο πρόγραμμα'); const r = shGenMonth(SH.mo); if(!Object.keys(r.w).length){ SH.mprop = null; render(); return toast('Δεν υπάρχουν εβδομάδες για δημιουργία. Ενεργοποίησε την «Αντικατάσταση» για να ξαναφτιαχτούν και όσες έχουν πρόγραμμα'); } SH.mprop = r; render(); };
@@ -1220,6 +1235,7 @@ SHA.ptog = d => {
   const p = shProf(id), v = k === 'sh' ? d.v : +d.v, a = p[k].includes(v) ? p[k].filter(x => x !== v) : [...p[k], v];
   shSetProf(id, {[k]:a.join(',')}); shDone();
 };
+SHC.nd = el => { if(!isAdmin()) return; shSetProf(el.dataset.id, {nd:Math.max(0, Math.min(7, Math.round(+el.value) || 0))}); shDone(); };
 SHC.th = el => {
   const t = el.dataset.t, j = +el.dataset.j, k = +el.dataset.k, n = clone(shR(t));
   n[j][k] = Math.max(0, Math.min(24, Math.round(+el.value) || 0));
