@@ -342,6 +342,11 @@ const MENU_PUB = ['social', 'updates', 'tasks', 'tel'];
 const menuVis = () => isAdmin() ? MENU : MENU.filter(m => MENU_PUB.includes(m[0]));
 const cur = () => MENU.some(m => m[0] === tab) ? 'menu' : tab;
 const UPDATES = [
+  {v:'2.6', d:'2026-12-18', items:[
+    'Βάρδιες: κουμπί ➕ δίπλα σε κάθε ημέρα για να βάλεις όσα άτομα θέλεις στο πρόγραμμα με το χέρι — πρωινή, απογευματινή, σπαστή ή δικές σου ώρες (και δική σου σπαστή με δύο διαστήματα)',
+    'Στο μενού κάθε ατόμου μέσα στην ημέρα: «Μπορεί να δουλέψει» (προεπιλογή), «Ρεπό» (δεν μπαίνει στο αυτόματο πρόγραμμα) ή όποια βάρδια θες',
+    'Κουμπί «📄 PDF» στο πρόγραμμα της εβδομάδας και του μήνα: φτιάχνει αρχείο PDF και το στέλνεις στα άτομα (Viber, Messenger, email) ή το κατεβάζεις'
+  ]},
   {v:'2.5', d:'2026-12-17', items:[
     'Βάρδιες → Μήνας: στο παράθυρο της ημέρας ορίζεις πλέον τα πάντα από εκεί — ποιος έχει ρεπό, πρωινή, απογευματινή ή σπαστή βάρδια, για κάθε εργαζόμενο',
     'Νέα δήλωση «✅ Μπορεί»: δηλώνεις ότι κάποιος μπορεί να δουλέψει εκείνη την ημέρα (όλη μέρα, πρωινή, απογευματινή ή άλλες ώρες). Φαίνεται στο ημερολόγιο με ✅ και το αυτόματο πρόγραμμα τον βάζει κατά προτεραιότητα, μόνο σε βάρδιες μέσα στις ώρες που δήλωσε'
@@ -1064,7 +1069,7 @@ function shHero(){
   const when = nx ? (nx.i === 0 ? 'σήμερα' : nx.i === 1 ? 'αύριο' : SHF[shDi(nx.dt)] + ' ' + shFd(nx.dt) + ' (σε ' + nx.i + ' ημέρες)') : '';
   return `<div class="card sh-hero"><div class="by" style="text-transform:capitalize">${new Date().toLocaleDateString('el-GR', {weekday:'long', day:'numeric', month:'long'})}</div><h2 style="margin:2px 0 10px">Σήμερα εργάζονται</h2><div class="sh-pills">${ids.length ? ids.map(id => shPill(id, o[id])).join('') : '<span class="muted">Καμία βάρδια</span>'}</div>${nx ? `<div class="sh-next">🙋 <b>Επόμενη βάρδιά μου:</b> ${when} · ${SHT[nx.t][0]} ${shLab(nx.t)}</div>` : ''}</div>`;
 }
-const shQuick = share => `<div class="sh-bar"><button class="ghost" data-sh="today">📍 Σήμερα</button><button class="${SH.mine ? 'primary' : 'ghost'}" data-sh="mine" aria-pressed="${SH.mine}">🙋 Μόνο οι δικές μου</button>${share ? '<button class="ghost" data-sh="share">📤 Κοινοποίηση εβδομάδας</button>' : ''}</div>`;
+const shQuick = share => `<div class="sh-bar"><button class="ghost" data-sh="today">📍 Σήμερα</button><button class="${SH.mine ? 'primary' : 'ghost'}" data-sh="mine" aria-pressed="${SH.mine}">🙋 Μόνο οι δικές μου</button>${share ? '<button class="ghost" data-sh="share">📤 Κοινοποίηση εβδομάδας</button>' : ''}<button class="ghost" data-sh="pdf">📄 PDF</button></div>`;
 const shSeg = () => `<div class="tools">${[['w', 'Εβδομάδα'], ['m', 'Μήνας']].map(([k, l]) => `<button class="chip tg ${SH.md === k ? 'on' : ''}" data-sh="md" data-v="${k}">${l}</button>`).join('')}</div>`;
 const shWkBar = () => `<div class="sh-wk"><button class="chip sm" data-sh="wnav" data-d="-1" aria-label="Προηγούμενη εβδομάδα">‹</button><label class="sh-dl">${shFd(SH.wk)} – ${shFd(shAdd(SH.wk, 6))} ▾<input type="date" data-shc="jd" value="${SH.wk}" aria-label="Επιλογή ημερομηνίας"></label><button class="chip sm" data-sh="wnav" data-d="1" aria-label="Επόμενη εβδομάδα">›</button></div>`;
 function shSum(d){
@@ -1411,6 +1416,94 @@ async function shAddPerson(dt){
   return true;
 }
 SHA.addp = d => { if(d.dt) shAddPerson(d.dt); };
+/* ---------- PDF προγράμματος ---------- */
+function shCanvas(w, h){ const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.textBaseline = 'middle'; return [c, x]; }
+const shFont = (px, b) => (b ? '700 ' : '400 ') + px + 'px -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+const shCl = t => shLab(t).replace(/:00/g, '');
+function shFit(x, t, mw){ if(x.measureText(t).width <= mw) return t; while(t.length > 1 && x.measureText(t + '…').width > mw) t = t.slice(0, -1); return t + '…'; }
+function shRR(x, a, b, w, h, r){ x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
+function shFoot(x, W, H){ x.fillStyle = '#999'; x.font = shFont(20); x.textAlign = 'left'; x.fillText('Περίπτερο Λίμνη · ' + new Date().toLocaleDateString('el-GR'), 56, H - 30); }
+function shPageWeek(k, d){
+  const W = 1684, H = 1190, M = 56, [c, x] = shCanvas(W, H);
+  x.fillStyle = '#111'; x.font = shFont(46, 1); x.fillText('Πρόγραμμα βαρδιών', M, 66);
+  x.fillStyle = '#666'; x.font = shFont(28); x.fillText(shFd(k) + ' – ' + shFd(shAdd(k, 6)) + ' ' + shPd(shAdd(k, 6)).getFullYear(), M, 112);
+  const top = 146, rh = (H - top - 70) / 7;
+  for(let i = 0; i < 7; i++){
+    const y = top + i * rh, o = d[i] || {}, ids = shOrder(o), dt = shAdd(k, i);
+    x.fillStyle = i % 2 ? '#fff' : '#f3f5f9'; x.fillRect(M, y, W - 2 * M, rh);
+    x.fillStyle = '#111'; x.font = shFont(32, 1); x.fillText(SHF[i], M + 20, y + rh / 2 - 17);
+    x.fillStyle = '#666'; x.font = shFont(26); x.fillText(shFd(dt), M + 20, y + rh / 2 + 21);
+    x.font = shFont(28);
+    const pos = []; let cx = M + 270, ln = 0;
+    ids.forEach(id => { const t = (memName(id) || '—') + '  ' + (SHT[o[id]] ? shCl(o[id]) : ''), w = x.measureText(t).width + 56; if(cx + w > W - M - 10 && cx > M + 270){ cx = M + 270; ln++; } pos.push({id, t, w, cx, ln}); cx += w + 14; });
+    const L = ln + 1, y0 = y + rh / 2 - (L * 58) / 2 + 29;
+    if(!ids.length){ x.fillStyle = '#999'; x.fillText('—', M + 270, y + rh / 2); }
+    pos.forEach(p => { const yy = y0 + p.ln * 58, col = shCol(p.id); x.fillStyle = col + '33'; shRR(x, p.cx, yy - 23, p.w, 46, 23); x.fill(); x.strokeStyle = col; x.lineWidth = 2; x.stroke(); x.fillStyle = col; x.beginPath(); x.arc(p.cx + 22, yy, 8, 0, 7); x.fill(); x.fillStyle = '#111'; x.textAlign = 'left'; x.fillText(p.t, p.cx + 40, yy + 1); });
+    x.strokeStyle = '#dfe3ea'; x.lineWidth = 1; x.beginPath(); x.moveTo(M, y + rh); x.lineTo(W - M, y + rh); x.stroke();
+  }
+  shFoot(x, W, H); return c;
+}
+function shPageMonth(mo){
+  const W = 1684, H = 1190, M = 40, [c, x] = shCanvas(W, H), f = shPd(mo), off = (f.getDay() + 6) % 7, n = new Date(f.getFullYear(), f.getMonth() + 1, 0).getDate(), rows = Math.ceil((off + n) / 7);
+  x.fillStyle = '#111'; x.font = shFont(44, 1); x.textAlign = 'left';
+  const ttl = f.toLocaleDateString('el-GR', {month:'long', year:'numeric'}); x.fillText('Βάρδιες – ' + ttl.charAt(0).toUpperCase() + ttl.slice(1), M, 56);
+  const top = 130, hh = 36, cw = (W - 2 * M) / 7, ch = (H - top - hh - 100) / rows;
+  x.font = shFont(24, 1); x.fillStyle = '#666'; x.textAlign = 'center';
+  SHN.forEach((nm, i) => x.fillText(nm, M + i * cw + cw / 2, top - 18));
+  x.textAlign = 'left';
+  for(let j = 1; j <= n; j++){
+    const dt = shIso(new Date(f.getFullYear(), f.getMonth(), j)), idx = off + j - 1, cx = M + (idx % 7) * cw, cy = top + Math.floor(idx / 7) * ch;
+    const p = (SH.mprop && SH.mprop.w[shMon(dt)]) || shCur(shMon(dt)), o = p ? p[shDi(dt)] || {} : {}, ids = shOrder(o);
+    x.fillStyle = (idx % 7 > 4) ? '#f3f5f9' : '#fff'; x.fillRect(cx, cy, cw, ch); x.strokeStyle = '#cfd5df'; x.lineWidth = 1.5; x.strokeRect(cx, cy, cw, ch);
+    x.fillStyle = '#111'; x.font = shFont(24, 1); x.fillText(String(j), cx + 10, cy + 20);
+    const lh = 27, mx = Math.max(1, Math.floor((ch - 40) / lh)), shown = ids.length > mx ? ids.slice(0, mx - 1) : ids;
+    x.font = shFont(19);
+    shown.forEach((id, r) => { const yy = cy + 48 + r * lh; x.fillStyle = shCol(id); x.beginPath(); x.arc(cx + 16, yy, 6, 0, 7); x.fill(); x.fillStyle = '#111'; x.fillText(shFit(x, (memName(id) || '—') + ' ' + (SHT[o[id]] ? shCl(o[id]) : ''), cw - 38), cx + 28, yy + 1); });
+    if(ids.length > shown.length){ x.fillStyle = '#666'; x.fillText('+' + (ids.length - shown.length) + ' ακόμα', cx + 12, cy + 48 + shown.length * lh); }
+  }
+  let lx = M; const ly = H - 66; x.font = shFont(22);
+  shEmps().forEach(e => { x.fillStyle = shCol(e.id); x.beginPath(); x.arc(lx + 10, ly, 8, 0, 7); x.fill(); x.fillStyle = '#111'; x.fillText(e.name, lx + 26, ly + 1); lx += x.measureText(e.name).width + 70; });
+  shFoot(x, W, H); return c;
+}
+function shMakePdf(imgs){
+  const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
+  const push = v => { const b = typeof v === 'string' ? enc.encode(v) : v; parts.push(b); len += b.length; };
+  const obj = (n, head, stream) => { offs[n] = len; push(n + ' 0 obj\n' + head + '\n'); if(stream){ push('stream\n'); push(stream); push('\nendstream\n'); } push('endobj\n'); };
+  const N = imgs.length, tot = 3 + N * 3;
+  push('%PDF-1.4\n');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Kids [' + imgs.map((_, i) => (3 + i * 3) + ' 0 R').join(' ') + '] /Count ' + N + ' >>');
+  imgs.forEach((im, i) => {
+    const pg = 3 + i * 3, ct = pg + 1, mg = pg + 2, PW = 842, PH = Math.round(842 * im.h / im.w), cs = enc.encode('q ' + PW + ' 0 0 ' + PH + ' 0 0 cm /Im0 Do Q');
+    obj(pg, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PW + ' ' + PH + '] /Resources << /XObject << /Im0 ' + mg + ' 0 R >> >> /Contents ' + ct + ' 0 R >>');
+    obj(ct, '<< /Length ' + cs.length + ' >>', cs);
+    obj(mg, '<< /Type /XObject /Subtype /Image /Width ' + im.w + ' /Height ' + im.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + im.data.length + ' >>', im.data);
+  });
+  const xr = len;
+  push('xref\n0 ' + tot + '\n0000000000 65535 f \n');
+  for(let q = 1; q < tot; q++) push(String(offs[q]).padStart(10, '0') + ' 00000 n \n');
+  push('trailer\n<< /Size ' + tot + ' /Root 1 0 R >>\nstartxref\n' + xr + '\n%%EOF');
+  return new Blob(parts, {type:'application/pdf'});
+}
+SHA.pdf = async () => {
+  try{
+    const pages = [];
+    if(SH.md === 'm'){
+      const any = shMonthWeeks(SH.mo).some(k => (SH.mprop && SH.mprop.w[k]) || shCur(k));
+      if(!any) return toast('Δεν υπάρχει πρόγραμμα αυτόν τον μήνα');
+      pages.push(shPageMonth(SH.mo));
+    } else {
+      const d = SH.prop ? SH.prop.d : shCur(SH.wk);
+      if(!d) return toast('Δεν υπάρχει πρόγραμμα αυτή την εβδομάδα');
+      pages.push(shPageWeek(SH.wk, d));
+    }
+    const imgs = pages.map(c => { const b = atob(c.toDataURL('image/jpeg', .92).split(',')[1]), u = new Uint8Array(b.length); for(let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return {w:c.width, h:c.height, data:u}; });
+    const blob = shMakePdf(imgs), name = 'Vardies-' + (SH.md === 'm' ? SH.mo.slice(0, 7) : SH.wk) + '.pdf', f = new File([blob], name, {type:'application/pdf'});
+    if(navigator.canShare && navigator.canShare({files:[f]})){ try{ await navigator.share({files:[f], title:'Βάρδιες'}); return; }catch(e){ if(e && e.name === 'AbortError') return; } }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Το PDF κατέβηκε');
+  }catch(e){ toast('Δεν έγινε το PDF'); }
+};
 SHA.day = d => { if(d.dt) shDaySheet(d.dt); };
 SHC.jd = el => { if(el.value){ SH.mprop = null; SH.wk = shMon(el.value); SH.md = 'w'; SH.prop = null; SH.ed = -1; render(); } };
 SHA.ed = d => { SH.ed = SH.ed === +d.i ? -1 : +d.i; render(); };
