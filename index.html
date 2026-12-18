@@ -1080,7 +1080,7 @@ function shDay(k, d, i, edit){
   let list = shEmps(); if(open) ids.forEach(id => { if(!list.some(e => e.id === id)){ const e = shE(id); if(e) list.push(e); } });
   return `<div class="card sh-day${dt === today() ? ' td' : ''}"><div class="row"><div><div class="t">${SHF[i]} <span class="muted">${shFd(dt)}</span></div><div class="by">${SH.mine ? (o[me()] ? 'Δουλεύεις' : 'Ρεπό') : ids.length ? ids.length + ' άτομα' : 'Κενή'}${g && !SH.mine ? ' · ⚠ κενά ωραρίου' : ''}</div></div><div class="row">${canSwap ? `<button class="chip sm" data-sh="swapreq" data-dt="${dt}">🔀 Ανταλλαγή</button>` : ''}${shCantOk(dt) ? `<button class="chip sm" data-sh="cant" data-dt="${dt}">🚫 ${isAdmin() ? 'Δεν μπορεί' : 'Δεν μπορώ'}</button>` : ''}${edit ? `<button class="chip sm" data-sh="ed" data-i="${i}" aria-label="Επεξεργασία ημέρας">✎</button>` : ''}</div></div>
   ${shDayReq(dt)}<div class="sh-pills" style="margin-top:8px">${show.length ? show.map(id => { const e = shE(id); return shPill(id, o[id], e && (e.unav.includes(i) || shBlocked(id, dt) || !e.sh.includes(o[id]) || shNs(id, dt, o[id]) || !shAv(id, dt, o[id]) || shRule(d, i, id))); }).join('') : '<span class="muted">Ρεπό</span>'}</div>
-  ${open ? `<div class="sh-edit"><div class="sh-bar"><button class="ghost" data-sh="day" data-dt="${dt}">🚫/✅ Μπορεί / Δεν μπορεί</button></div>${ids.length ? `<div class="sh-bar">${ids.length === 2 && o[ids[0]] !== o[ids[1]] ? `<button class="ghost" data-sh="swapday" data-i="${i}">🔀 Εναλλαγή</button>` : ''}<button class="ghost" data-sh="copynext" data-i="${i}">📋 Αντιγραφή στην επόμενη ημέρα</button><button class="ghost" data-sh="clearday" data-i="${i}">🧹 Καθαρισμός ημέρας</button></div>` : ''}${list.map(e => `<div class="row"><span>${esc(e.name)}</span><select data-shc="set" data-i="${i}" data-e="${esc(e.id)}" aria-label="Βάρδια ${esc(e.name)}"><option value="">Ρεπό</option>${Object.keys(SHT).map(t => `<option value="${t}"${o[e.id] === t ? ' selected' : ''}>${SHT[t][0]} ${shLab(t)}</option>`).join('')}</select></div>`).join('')}</div>` : ''}</div>`;
+  ${open ? `<div class="sh-edit">${ids.length ? `<div class="sh-bar">${ids.length === 2 && o[ids[0]] !== o[ids[1]] ? `<button class="ghost" data-sh="swapday" data-i="${i}">🔀 Εναλλαγή</button>` : ''}<button class="ghost" data-sh="copynext" data-i="${i}">📋 Αντιγραφή στην επόμενη ημέρα</button><button class="ghost" data-sh="clearday" data-i="${i}">🧹 Καθαρισμός ημέρας</button></div>` : ''}${list.map(e => `<div class="row"><span>${esc(e.name)}</span><select data-shc="set" data-i="${i}" data-e="${esc(e.id)}" aria-label="Βάρδια ${esc(e.name)}">${shDayOpts(o, e.id, dt)}</select></div>`).join('')}</div>` : ''}</div>`;
 }
 function shVWeek(){
   const ad = isAdmin(), k = SH.wk, w = shWeek(k) || {}, d = SH.prop ? SH.prop.d : shCur(k);
@@ -1161,8 +1161,7 @@ function shVTeam(){
     ${open ? `<div style="margin-top:10px"><div class="tags"><button type="button" class="chip tg ${p.on ? 'on' : ''}" data-sh="pon" data-id="${esc(m.id)}">Συμμετέχει στο πρόγραμμα</button></div>
       <div class="muted" style="margin:6px 0">Ημέρες εργασίας ανά εβδομάδα (κενό = χωρίς όριο· οι μέρες επιλέγονται αυτόματα)</div><div class="sh-hrs"><input type="number" inputmode="numeric" min="1" max="7" data-shc="nd" data-id="${esc(m.id)}" value="${p.nd || ''}" placeholder="π.χ. 4" aria-label="Ημέρες ανά εβδομάδα"></div>
       <div class="muted" style="margin:6px 0">Επιτρεπόμενες βάρδιες</div>${shChips(m.id, 'sh', p.sh, Object.keys(SHT), v => SHT[v][0])}
-      <div class="muted" style="margin:6px 0">Μέρες που ΔΕΝ μπορεί να εργαστεί (κάθε εβδομάδα)</div>${shChips(m.id, 'unav', p.unav, shDayKeys, v => SHN[v])}
-      <button class="ghost" data-sh="empday" data-id="${esc(m.id)}" style="margin-top:8px;width:100%">📅 Συγκεκριμένη ημέρα: Μπορεί / Δεν μπορεί</button>
+      <div class="muted" style="margin:6px 0">Μέρες που ΔΕΝ μπορεί να εργαστεί</div>${shChips(m.id, 'unav', p.unav, shDayKeys, v => SHN[v])}
       <div class="muted" style="margin:6px 0">Προτιμώμενα ρεπό (μη υποχρεωτικά)</div>${shChips(m.id, 'pref', p.pref, shDayKeys, v => SHN[v])}</div>` : ''}</div>`;
   }).join('');
 }
@@ -1307,7 +1306,7 @@ function shDaySheet(dt){
     ${ad && progList.length ? `<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
       <h2 style="font-size:17px">🗓️ Πρόγραμμα ημέρας</h2>
       <div class="muted" style="margin:4px 0 8px">Ρεπό, πρωινή, απογευματινή ή σπαστή — αποθηκεύεται αμέσως.</div>
-      ${progList.map(e => `<div class="row" style="margin:6px 0"><span>${esc(e.name)}</span><select data-prog="${esc(e.id)}" aria-label="Βάρδια ${esc(e.name)}" style="width:auto;flex:1 1 60%;min-width:0;min-height:44px"><option value="">Ρεπό</option>${Object.keys(SHT).map(t => `<option value="${t}"${o[e.id] === t ? ' selected' : ''}>${SHT[t][0]} ${shLab(t)}</option>`).join('')}</select></div>`).join('')}
+      ${progList.map(e => `<div class="row" style="margin:6px 0"><span>${esc(e.name)}</span><select data-prog="${esc(e.id)}" aria-label="Βάρδια ${esc(e.name)}" style="width:auto;flex:1 1 60%;min-width:0;min-height:44px">${shDayOpts(o, e.id, dt)}</select></div>`).join('')}
     </div>` : ''}
     ${reqs.length ? `<div style="margin-top:10px">${reqs.map(r => `<div class="sh-rq"><span>${esc(memName(r.e) || '?')} · ${shReqLab(r)} <span class="badge ${r.st === 'p' ? 'warn' : ''}">${SHRS[r.st]}</span></span>${ad || (r.e === me() && r.st === 'p') ? `<button class="danger sm" data-delreq="${r.id}" aria-label="Διαγραφή δήλωσης">✕</button>` : ''}</div>`).join('')}</div>` : ''}
     ${can ? `<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
@@ -1360,40 +1359,35 @@ function shDaySheet(dt){
   };
   m.onchange = ev => {
     const sel = ev.target.closest('[data-prog]'); if(!sel || !ad) return;
-    const k = shMon(dt), cur = shPub(k) || shBlank(), id = sel.dataset.prog;
-    if(sel.value) cur[i][id] = sel.value; else delete cur[i][id];
-    shPut(k, cur); save(); render();
+    const k = shMon(dt), id = sel.dataset.prog, cur = shSetDay(k, i, id, sel.value);
+    save(); render();
     const pl = m.querySelector('[data-pills]'), nids = shOrder(cur[i]);
     if(pl) pl.innerHTML = nids.length ? nids.map(x => shPill(x, cur[i][x])).join('') : '<span class="muted">Καμία βάρδια</span>';
     const e = shE(id);
-    if(sel.value && e && (e.unav.includes(i) || shBlocked(id, dt) || !e.sh.includes(sel.value) || shNs(id, dt, sel.value) || !shAv(id, dt, sel.value) || shRule(cur, i, id)))
+    if(SHT[sel.value] && e && (e.unav.includes(i) || shBlocked(id, dt) || !e.sh.includes(sel.value) || shNs(id, dt, sel.value) || !shAv(id, dt, sel.value) || shRule(cur, i, id)))
       toast('Προειδοποίηση: παραβίαση περιορισμού για ' + e.name);
     else toast('Αποθηκεύτηκε');
   };
 }
-SHA.empday = async d => {
-  if(!isAdmin()) return;
-  const v = await formModal('Συγκεκριμένη ημέρα – ' + (memName(d.id) || ''), [
-    {name:'date', label:'Ημερομηνία', type:'date', required:1},
-    {name:'mode', label:'Τι ισχύει', options:[['ns', '🚫 Δεν μπορεί'], ['av', '✅ Μπορεί']]},
-    {name:'pre', label:'Ποιες ώρες', options:[['8-24', 'Όλη μέρα (08:00–24:00)'], ['8-16', 'Πρωινή (08:00–16:00)'], ['16-24', 'Απογευματινή (16:00–24:00)'], ['x', 'Άλλες ώρες (από–έως)']]},
-    {name:'from', label:'Από ώρα (μόνο για «Άλλες ώρες»)', type:'number', inputmode:'numeric'},
-    {name:'to', label:'Έως ώρα', type:'number', inputmode:'numeric'}
-  ], {date:today(), mode:'ns', pre:'8-24', from:'8', to:'16'}, 'Καταχώρηση');
-  if(!v || !v.date) return;
-  const [a, b] = v.pre === 'x' ? [Math.round(+v.from), Math.round(+v.to)] : v.pre.split('-').map(Number);
-  if(!(a >= 0 && b <= 24 && b > a)) return toast('Η λήξη πρέπει να είναι μετά την έναρξη');
-  shAddAvail(v.date, d.id, a, b, false, v.mode === 'av' ? 'av' : 'ns');
-};
+const shOffReqs = (id, dt) => S.shreq.filter(r => r.e === id && r.date === dt && r.st === 'ok' && (r.t === 'off' || r.t === 'lv'));
+const shDayVal = (o, id, dt) => { if(o[id]) return o[id]; const L = shOffReqs(id, dt); return L.some(r => r.t === 'off') ? 'off' : L.length ? 'lv' : ''; };
+const shDayOpts = (o, id, dt) => { const v = shDayVal(o, id, dt); return `<option value=""${v === '' ? ' selected' : ''}>Μπορεί να δουλέψει</option><option value="off"${v === 'off' ? ' selected' : ''}>Ρεπό</option>${v === 'lv' ? '<option value="lv" selected>Άδεια</option>' : ''}` + Object.keys(SHT).map(t => `<option value="${t}"${v === t ? ' selected' : ''}>${SHT[t][0]} ${shLab(t)}</option>`).join(''); };
+function shSetDay(k, i, id, val){
+  const dt = shAdd(k, i), cur = shPub(k) || shBlank();
+  delete cur[i][id]; if(SHT[val]) cur[i][id] = val;
+  if(val !== 'lv'){
+    S.shreq = S.shreq.filter(r => !(r.e === id && r.date === dt && r.st === 'ok' && (r.t === 'off' || r.t === 'lv')));
+    if(val === 'off') S.shreq.push({id:uid(), e:id, date:dt, t:'off', st:'ok', by:who(), at:Date.now()});
+  }
+  shPut(k, cur); return cur;
+}
 SHA.day = d => { if(d.dt) shDaySheet(d.dt); };
 SHC.jd = el => { if(el.value){ SH.mprop = null; SH.wk = shMon(el.value); SH.md = 'w'; SH.prop = null; SH.ed = -1; render(); } };
 SHA.ed = d => { SH.ed = SH.ed === +d.i ? -1 : +d.i; render(); };
 SHC.set = el => {
-  let d = shPub(SH.wk) || shBlank();
-  const i = +el.dataset.i, id = el.dataset.e, e = shE(id);
-  if(el.value) d[i][id] = el.value; else delete d[i][id];
-  shPut(SH.wk, d); save(); render();
-  if(el.value && e && (e.unav.includes(i) || shBlocked(id, shAdd(SH.wk, i)) || !e.sh.includes(el.value) || shNs(id, shAdd(SH.wk, i), el.value) || !shAv(id, shAdd(SH.wk, i), el.value) || shRule(d, i, id))) toast('Προειδοποίηση: παραβίαση περιορισμού για ' + e.name);
+  const i = +el.dataset.i, id = el.dataset.e, e = shE(id), d = shSetDay(SH.wk, i, id, el.value);
+  save(); render();
+  if(SHT[el.value] && e && (e.unav.includes(i) || shBlocked(id, shAdd(SH.wk, i)) || !e.sh.includes(el.value) || shNs(id, shAdd(SH.wk, i), el.value) || !shAv(id, shAdd(SH.wk, i), el.value) || shRule(d, i, id))) toast('Προειδοποίηση: παραβίαση περιορισμού για ' + e.name);
 };
 SHA.gen = () => { if(!shEmps().length) return toast('Δεν υπάρχουν εργαζόμενοι στο πρόγραμμα'); SH.prop = shGen(SH.wk); SH.ed = -1; render(); };
 SHA.clr = async () => {
