@@ -1080,7 +1080,7 @@ function shDay(k, d, i, edit){
   let list = shEmps(); if(open) ids.forEach(id => { if(!list.some(e => e.id === id)){ const e = shE(id); if(e) list.push(e); } });
   return `<div class="card sh-day${dt === today() ? ' td' : ''}"><div class="row"><div><div class="t">${SHF[i]} <span class="muted">${shFd(dt)}</span></div><div class="by">${SH.mine ? (o[me()] ? 'Δουλεύεις' : 'Ρεπό') : ids.length ? ids.length + ' άτομα' : 'Κενή'}${g && !SH.mine ? ' · ⚠ κενά ωραρίου' : ''}</div></div><div class="row">${canSwap ? `<button class="chip sm" data-sh="swapreq" data-dt="${dt}">🔀 Ανταλλαγή</button>` : ''}${shCantOk(dt) ? `<button class="chip sm" data-sh="cant" data-dt="${dt}">🚫 ${isAdmin() ? 'Δεν μπορεί' : 'Δεν μπορώ'}</button>` : ''}${edit ? `<button class="chip sm" data-sh="ed" data-i="${i}" aria-label="Επεξεργασία ημέρας">✎</button>` : ''}</div></div>
   ${shDayReq(dt)}<div class="sh-pills" style="margin-top:8px">${show.length ? show.map(id => { const e = shE(id); return shPill(id, o[id], e && (e.unav.includes(i) || shBlocked(id, dt) || !e.sh.includes(o[id]) || shNs(id, dt, o[id]) || !shAv(id, dt, o[id]) || shRule(d, i, id))); }).join('') : '<span class="muted">Ρεπό</span>'}</div>
-  ${open ? `<div class="sh-edit">${ids.length ? `<div class="sh-bar">${ids.length === 2 && o[ids[0]] !== o[ids[1]] ? `<button class="ghost" data-sh="swapday" data-i="${i}">🔀 Εναλλαγή</button>` : ''}<button class="ghost" data-sh="copynext" data-i="${i}">📋 Αντιγραφή στην επόμενη ημέρα</button><button class="ghost" data-sh="clearday" data-i="${i}">🧹 Καθαρισμός ημέρας</button></div>` : ''}${list.map(e => `<div class="row"><span>${esc(e.name)}</span><select data-shc="set" data-i="${i}" data-e="${esc(e.id)}" aria-label="Βάρδια ${esc(e.name)}"><option value="">Ρεπό</option>${Object.keys(SHT).map(t => `<option value="${t}"${o[e.id] === t ? ' selected' : ''}>${SHT[t][0]} ${shLab(t)}</option>`).join('')}</select></div>`).join('')}</div>` : ''}</div>`;
+  ${open ? `<div class="sh-edit"><div class="sh-bar"><button class="ghost" data-sh="day" data-dt="${dt}">🚫/✅ Μπορεί / Δεν μπορεί</button></div>${ids.length ? `<div class="sh-bar">${ids.length === 2 && o[ids[0]] !== o[ids[1]] ? `<button class="ghost" data-sh="swapday" data-i="${i}">🔀 Εναλλαγή</button>` : ''}<button class="ghost" data-sh="copynext" data-i="${i}">📋 Αντιγραφή στην επόμενη ημέρα</button><button class="ghost" data-sh="clearday" data-i="${i}">🧹 Καθαρισμός ημέρας</button></div>` : ''}${list.map(e => `<div class="row"><span>${esc(e.name)}</span><select data-shc="set" data-i="${i}" data-e="${esc(e.id)}" aria-label="Βάρδια ${esc(e.name)}"><option value="">Ρεπό</option>${Object.keys(SHT).map(t => `<option value="${t}"${o[e.id] === t ? ' selected' : ''}>${SHT[t][0]} ${shLab(t)}</option>`).join('')}</select></div>`).join('')}</div>` : ''}</div>`;
 }
 function shVWeek(){
   const ad = isAdmin(), k = SH.wk, w = shWeek(k) || {}, d = SH.prop ? SH.prop.d : shCur(k);
@@ -1161,7 +1161,8 @@ function shVTeam(){
     ${open ? `<div style="margin-top:10px"><div class="tags"><button type="button" class="chip tg ${p.on ? 'on' : ''}" data-sh="pon" data-id="${esc(m.id)}">Συμμετέχει στο πρόγραμμα</button></div>
       <div class="muted" style="margin:6px 0">Ημέρες εργασίας ανά εβδομάδα (κενό = χωρίς όριο· οι μέρες επιλέγονται αυτόματα)</div><div class="sh-hrs"><input type="number" inputmode="numeric" min="1" max="7" data-shc="nd" data-id="${esc(m.id)}" value="${p.nd || ''}" placeholder="π.χ. 4" aria-label="Ημέρες ανά εβδομάδα"></div>
       <div class="muted" style="margin:6px 0">Επιτρεπόμενες βάρδιες</div>${shChips(m.id, 'sh', p.sh, Object.keys(SHT), v => SHT[v][0])}
-      <div class="muted" style="margin:6px 0">Μέρες που ΔΕΝ μπορεί να εργαστεί</div>${shChips(m.id, 'unav', p.unav, shDayKeys, v => SHN[v])}
+      <div class="muted" style="margin:6px 0">Μέρες που ΔΕΝ μπορεί να εργαστεί (κάθε εβδομάδα)</div>${shChips(m.id, 'unav', p.unav, shDayKeys, v => SHN[v])}
+      <button class="ghost" data-sh="empday" data-id="${esc(m.id)}" style="margin-top:8px;width:100%">📅 Συγκεκριμένη ημέρα: Μπορεί / Δεν μπορεί</button>
       <div class="muted" style="margin:6px 0">Προτιμώμενα ρεπό (μη υποχρεωτικά)</div>${shChips(m.id, 'pref', p.pref, shDayKeys, v => SHN[v])}</div>` : ''}</div>`;
   }).join('');
 }
@@ -1370,6 +1371,20 @@ function shDaySheet(dt){
     else toast('Αποθηκεύτηκε');
   };
 }
+SHA.empday = async d => {
+  if(!isAdmin()) return;
+  const v = await formModal('Συγκεκριμένη ημέρα – ' + (memName(d.id) || ''), [
+    {name:'date', label:'Ημερομηνία', type:'date', required:1},
+    {name:'mode', label:'Τι ισχύει', options:[['ns', '🚫 Δεν μπορεί'], ['av', '✅ Μπορεί']]},
+    {name:'pre', label:'Ποιες ώρες', options:[['8-24', 'Όλη μέρα (08:00–24:00)'], ['8-16', 'Πρωινή (08:00–16:00)'], ['16-24', 'Απογευματινή (16:00–24:00)'], ['x', 'Άλλες ώρες (από–έως)']]},
+    {name:'from', label:'Από ώρα (μόνο για «Άλλες ώρες»)', type:'number', inputmode:'numeric'},
+    {name:'to', label:'Έως ώρα', type:'number', inputmode:'numeric'}
+  ], {date:today(), mode:'ns', pre:'8-24', from:'8', to:'16'}, 'Καταχώρηση');
+  if(!v || !v.date) return;
+  const [a, b] = v.pre === 'x' ? [Math.round(+v.from), Math.round(+v.to)] : v.pre.split('-').map(Number);
+  if(!(a >= 0 && b <= 24 && b > a)) return toast('Η λήξη πρέπει να είναι μετά την έναρξη');
+  shAddAvail(v.date, d.id, a, b, false, v.mode === 'av' ? 'av' : 'ns');
+};
 SHA.day = d => { if(d.dt) shDaySheet(d.dt); };
 SHC.jd = el => { if(el.value){ SH.mprop = null; SH.wk = shMon(el.value); SH.md = 'w'; SH.prop = null; SH.ed = -1; render(); } };
 SHA.ed = d => { SH.ed = SH.ed === +d.i ? -1 : +d.i; render(); };
