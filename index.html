@@ -927,7 +927,7 @@ const shMon = s => shAdd(s, -shDi(s));
 const shFd = s => shPd(s).getDate() + '/' + (shPd(s).getMonth() + 1);
 SH.wk = shMon(today()); SH.mo = today().slice(0, 8) + '01'; SH.sd = today();
 const shBlank = () => [0, 1, 2, 3, 4, 5, 6].map(() => ({}));
-function shReg(t){ const m = /^c(\d+)-(\d+)$/.exec(t || ''); if(m && !SHT[t]) Object.defineProperty(SHT, t, {value:['Ειδική', [[+m[1], +m[2]]]], enumerable:false}); return t; }
+function shReg(t){ const m = /^c(\d+)-(\d+)(?:_(\d+)-(\d+))?$/.exec(t || ''); if(m && !SHT[t]) Object.defineProperty(SHT, t, {value:['Ειδική', m[3] ? [[+m[1], +m[2]], [+m[3], +m[4]]] : [[+m[1], +m[2]]]], enumerable:false}); return t; }
 const shAl = (e, t) => String(t)[0] === 'c' || shAl(e, t);
 const shParse = s => { try{ const v = s ? JSON.parse(s) : null; if(Array.isArray(v)) v.forEach(o => { if(o) for(const k in o) shReg(o[k]); }); return v; }catch(e){ return null; } };
 const shDone = msg => { save(); render(); if(msg) toast(msg); };
@@ -1080,7 +1080,7 @@ function shDay(k, d, i, edit){
   const show = SH.mine ? ids.filter(id => id === me()) : ids;
   const canSwap = !!session && !SH.prop && dt >= today() && !!o[me()] && shEmps().some(e => e.id !== me());
   let list = shEmps(); if(open) ids.forEach(id => { if(!list.some(e => e.id === id)){ const e = shE(id); if(e) list.push(e); } });
-  return `<div class="card sh-day${dt === today() ? ' td' : ''}"><div class="row"><div><div class="t">${SHF[i]} <span class="muted">${shFd(dt)}</span></div><div class="by">${SH.mine ? (o[me()] ? 'Δουλεύεις' : 'Ρεπό') : ids.length ? ids.length + ' άτομα' : 'Κενή'}${g && !SH.mine ? ' · ⚠ κενά ωραρίου' : ''}</div></div><div class="row">${canSwap ? `<button class="chip sm" data-sh="swapreq" data-dt="${dt}">🔀 Ανταλλαγή</button>` : ''}${shCantOk(dt) ? `<button class="chip sm" data-sh="cant" data-dt="${dt}">🚫 ${isAdmin() ? 'Δεν μπορεί' : 'Δεν μπορώ'}</button>` : ''}${edit ? `<button class="chip sm" data-sh="ed" data-i="${i}" aria-label="Επεξεργασία ημέρας">✎</button>` : ''}</div></div>
+  return `<div class="card sh-day${dt === today() ? ' td' : ''}"><div class="row"><div><div class="t">${SHF[i]} <span class="muted">${shFd(dt)}</span></div><div class="by">${SH.mine ? (o[me()] ? 'Δουλεύεις' : 'Ρεπό') : ids.length ? ids.length + ' άτομα' : 'Κενή'}${g && !SH.mine ? ' · ⚠ κενά ωραρίου' : ''}</div></div><div class="row">${canSwap ? `<button class="chip sm" data-sh="swapreq" data-dt="${dt}">🔀 Ανταλλαγή</button>` : ''}${shCantOk(dt) ? `<button class="chip sm" data-sh="cant" data-dt="${dt}">🚫 ${isAdmin() ? 'Δεν μπορεί' : 'Δεν μπορώ'}</button>` : ''}${edit ? `<button class="chip sm" data-sh="addp" data-dt="${dt}" aria-label="Βάλε άτομο στη βάρδια">➕</button><button class="chip sm" data-sh="ed" data-i="${i}" aria-label="Επεξεργασία ημέρας">✎</button>` : ''}</div></div>
   ${shDayReq(dt)}<div class="sh-pills" style="margin-top:8px">${show.length ? show.map(id => { const e = shE(id); return shPill(id, o[id], e && (e.unav.includes(i) || shBlocked(id, dt) || !shAl(e, o[id]) || shNs(id, dt, o[id]) || !shAv(id, dt, o[id]) || shRule(d, i, id))); }).join('') : '<span class="muted">Ρεπό</span>'}</div>
   ${open ? `<div class="sh-edit">${ids.length ? `<div class="sh-bar">${ids.length === 2 && o[ids[0]] !== o[ids[1]] ? `<button class="ghost" data-sh="swapday" data-i="${i}">🔀 Εναλλαγή</button>` : ''}<button class="ghost" data-sh="copynext" data-i="${i}">📋 Αντιγραφή στην επόμενη ημέρα</button><button class="ghost" data-sh="clearday" data-i="${i}">🧹 Καθαρισμός ημέρας</button></div>` : ''}${list.map(e => `<div class="row"><span>${esc(e.name)}</span><select data-shc="set" data-i="${i}" data-e="${esc(e.id)}" aria-label="Βάρδια ${esc(e.name)}">${shDayOpts(o, e.id, dt)}</select></div>`).join('')}</div>` : ''}</div>`;
 }
@@ -1305,13 +1305,7 @@ function shDaySheet(dt){
     <h2 style="text-transform:capitalize">${SHF[i]} ${shFd(dt)}</h2>
     <div class="muted" style="margin-bottom:6px">${dd(dt)}</div>
     <div class="sh-pills" data-pills>${ids.length ? ids.map(id => shPill(id, o[id])).join('') : '<span class="muted">Καμία βάρδια</span>'}</div>
-    ${ad && emps.length ? `<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
-      <h2 style="font-size:17px">➕ Βάλε άτομο στη βάρδια</h2>
-      <div class="muted" style="margin:4px 0 8px">Διάλεξε άτομο και όποιες ώρες θέλεις.</div>
-      <select data-addemp aria-label="Άτομο">${emps.map(e => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')}</select>
-      <div class="sh-hrs" style="margin-top:8px"><input type="number" data-afrom min="0" max="23" value="8" inputmode="numeric" aria-label="Από ώρα"><span>–</span><input type="number" data-ato min="1" max="24" value="16" inputmode="numeric" aria-label="Έως ώρα"></div>
-      <button class="primary" data-addgo style="width:100%">Προσθήκη στο πρόγραμμα</button>
-    </div>` : ''}
+    ${ad && emps.length ? `<button class="primary" data-addgo style="width:100%;margin-top:14px">➕ Βάλε άτομο στη βάρδια</button>` : ''}
     ${ad && progList.length ? `<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
       <h2 style="font-size:17px">🗓️ Πρόγραμμα ημέρας</h2>
       <div class="muted" style="margin:4px 0 8px">Ρεπό, πρωινή, απογευματινή ή σπαστή — αποθηκεύεται αμέσως.</div>
@@ -1346,15 +1340,7 @@ function shDaySheet(dt){
       m.querySelector('[data-custom]').style.display = per === 'x' ? '' : 'none';
       return;
     }
-    if(ev.target.closest('[data-addgo]')){
-      const id = m.querySelector('[data-addemp]').value, a = Math.round(+m.querySelector('[data-afrom]').value), b = Math.round(+m.querySelector('[data-ato]').value);
-      if(!(a >= 0 && b <= 24 && b > a)) return toast('Η λήξη πρέπει να είναι μετά την έναρξη');
-      let t = 'c' + a + '-' + b; for(const x in SHT) if(JSON.stringify(shR(x)) === JSON.stringify([[a, b]])) t = x;
-      shReg(t); shSetDay(shMon(dt), i, id, t); save(); render();
-      const e = shE(id), bad = e && (e.unav.includes(i) || shNs(id, dt, t) || !shAv(id, dt, t));
-      m.remove(); shDaySheet(dt); toast(bad ? 'Προστέθηκε ⚠ παραβίαση περιορισμού για ' + e.name : 'Προστέθηκε');
-      return;
-    }
+    if(ev.target.closest('[data-addgo]')){ m.remove(); shAddPerson(dt).then(() => shDaySheet(dt)); return; }
     if(ev.target.closest('[data-close]')) return m.remove();
     if(ev.target.closest('[data-week]')){ m.remove(); SH.mprop = null; SH.wk = shMon(dt); SH.md = 'w'; SH.ed = -1; render(); window.scrollTo(0, 0); return; }
     const del = ev.target.closest('[data-delreq]');
@@ -1399,6 +1385,32 @@ function shSetDay(k, i, id, val){
   }
   shPut(k, cur); return cur;
 }
+async function shAddPerson(dt){
+  if(!isAdmin()) return false;
+  const emps = shEmps(); if(!emps.length){ toast('Δεν υπάρχουν εργαζόμενοι στο πρόγραμμα'); return false; }
+  const i = shDi(dt), k = shMon(dt);
+  const v = await formModal('Βάρδια – ' + SHF[i] + ' ' + shFd(dt), [
+    {name:'e', label:'Άτομο', options:emps.map(e => [e.id, e.name])},
+    {name:'t', label:'Βάρδια', options:[['M', 'Πρωινή ' + shLab('M')], ['A', 'Απογευματινή ' + shLab('A')], ['SM', 'Σπαστή πρωινή ' + shLab('SM')], ['SA', 'Σπαστή απογευματινή ' + shLab('SA')], ['x', 'Δικές μου ώρες (συνεχόμενες)'], ['xs', 'Δική μου σπαστή (2 διαστήματα)']]},
+    {name:'a1', label:'Δικές μου ώρες: από', type:'number', inputmode:'numeric'}, {name:'b1', label:'έως', type:'number', inputmode:'numeric'},
+    {name:'a2', label:'Σπαστή, 2ο διάστημα: από', type:'number', inputmode:'numeric'}, {name:'b2', label:'έως', type:'number', inputmode:'numeric'}
+  ], {e:emps[0].id, t:'M', a1:'8', b1:'16', a2:'20', b2:'24'}, 'Προσθήκη');
+  if(!v) return false;
+  let t = v.t;
+  if(t === 'x' || t === 'xs'){
+    const a1 = Math.round(+v.a1), b1 = Math.round(+v.b1), a2 = Math.round(+v.a2), b2 = Math.round(+v.b2);
+    if(!(a1 >= 0 && b1 <= 24 && b1 > a1)) { toast('Οι ώρες δεν είναι σωστές'); return false; }
+    if(t === 'xs' && !(a2 >= b1 && b2 <= 24 && b2 > a2)) { toast('Το 2ο διάστημα πρέπει να είναι μετά το πρώτο'); return false; }
+    t = 'c' + a1 + '-' + b1 + (t === 'xs' ? '_' + a2 + '-' + b2 : '');
+    const rg = JSON.stringify(t.includes('_') ? [[a1, b1], [a2, b2]] : [[a1, b1]]);
+    for(const x in SHT) if(JSON.stringify(shR(x)) === rg) t = x;
+  }
+  shReg(t); shSetDay(k, i, v.e, t); save(); render();
+  const e = shE(v.e), bad = e && (e.unav.includes(i) || shNs(v.e, dt, t) || !shAv(v.e, dt, t));
+  toast(bad ? 'Προστέθηκε ⚠ παραβίαση περιορισμού για ' + e.name : 'Προστέθηκε');
+  return true;
+}
+SHA.addp = d => { if(d.dt) shAddPerson(d.dt); };
 SHA.day = d => { if(d.dt) shDaySheet(d.dt); };
 SHC.jd = el => { if(el.value){ SH.mprop = null; SH.wk = shMon(el.value); SH.md = 'w'; SH.prop = null; SH.ed = -1; render(); } };
 SHA.ed = d => { SH.ed = SH.ed === +d.i ? -1 : +d.i; render(); };
