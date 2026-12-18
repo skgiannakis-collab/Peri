@@ -928,7 +928,7 @@ const shFd = s => shPd(s).getDate() + '/' + (shPd(s).getMonth() + 1);
 SH.wk = shMon(today()); SH.mo = today().slice(0, 8) + '01'; SH.sd = today();
 const shBlank = () => [0, 1, 2, 3, 4, 5, 6].map(() => ({}));
 function shReg(t){ const m = /^c(\d+)-(\d+)(?:_(\d+)-(\d+))?$/.exec(t || ''); if(m && !SHT[t]) Object.defineProperty(SHT, t, {value:['Ειδική', m[3] ? [[+m[1], +m[2]], [+m[3], +m[4]]] : [[+m[1], +m[2]]]], enumerable:false}); return t; }
-const shAl = (e, t) => String(t)[0] === 'c' || shAl(e, t);
+const shAl = (e, t) => String(t)[0] === 'c' || e.sh.includes(t);
 const shParse = s => { try{ const v = s ? JSON.parse(s) : null; if(Array.isArray(v)) v.forEach(o => { if(o) for(const k in o) shReg(o[k]); }); return v; }catch(e){ return null; } };
 const shDone = msg => { save(); render(); if(msg) toast(msg); };
 
