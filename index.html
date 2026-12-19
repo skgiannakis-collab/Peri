@@ -345,6 +345,7 @@ const UPDATES = [
   {v:'2.6', d:'2026-12-18', items:[
     'Βάρδιες: κουμπί ➕ δίπλα σε κάθε ημέρα για να βάλεις όσα άτομα θέλεις στο πρόγραμμα με το χέρι — πρωινή, απογευματινή, σπαστή ή δικές σου ώρες (και δική σου σπαστή με δύο διαστήματα)',
     'Στο μενού κάθε ατόμου μέσα στην ημέρα: «Μπορεί να δουλέψει» (προεπιλογή), «Ρεπό» (δεν μπαίνει στο αυτόματο πρόγραμμα) ή όποια βάρδια θες',
+    'Το αυτόματο πρόγραμμα συνδυάζεται με το χειροκίνητο: όσους βάλεις εσύ με το χέρι μένουν ως έχουν και το αυτόματο συμπληρώνει τους υπόλοιπους· όσοι έχουν ρεπό δεν μπαίνουν',
     'Κουμπί «📄 PDF» στο πρόγραμμα της εβδομάδας και του μήνα: φτιάχνει αρχείο PDF και το στέλνεις στα άτομα (Viber, Messenger, email) ή το κατεβάζεις'
   ]},
   {v:'2.5', d:'2026-12-17', items:[
@@ -983,19 +984,22 @@ function shGen(k, T){
   const em = shEmps(), dt = [0, 1, 2, 3, 4, 5, 6].map(i => shAdd(k, i)), H = shHist(k, em, T), P = {}; let best = null;
   const base = shCur(k), FIX = dt.map((x, i) => base && x < today() && base[i] && Object.keys(base[i]).length ? base[i] : null);
   em.forEach(e => P[e.id] = e);
+  const pn = shParse((shWeek(k) || {}).pin) || {}, PIN = dt.map((x, i) => { const o = {}; if(base && !FIX[i] && base[i]) (pn[i] || []).forEach(id => { if(P[id] && SHT[base[i][id]]) o[id] = base[i][id]; }); return o; });
   for(let it = 0; it < 250; it++){
     const d = shBlank(), C = {}, dc = {};
     em.forEach(e => { C[e.id] = {...H[e.id]}; dc[e.id] = 0; });
     for(let i = 0; i < 7; i++) if(FIX[i]){ d[i] = {...FIX[i]}; for(const id in d[i]) if(C[id]){ dc[id]++; if(C[id][d[i][id]] !== undefined){ C[id][d[i][id]]++; C[id].n++; } } }
+    for(let i = 0; i < 7; i++) if(!FIX[i]) for(const id in PIN[i]){ d[i][id] = PIN[i][id]; dc[id]++; if(C[id][PIN[i][id]] !== undefined){ C[id][PIN[i][id]]++; C[id].n++; } }
     for(let i = 0; i < 7; i++){
       if(FIX[i]) continue;
-      em.filter(e => !(e.nd && dc[e.id] >= e.nd) && !e.unav.includes(i) && !shBlocked(e.id, dt[i]) && Object.keys(SHT).some(t => shOk(e, t, dt[i]))).map(e => { let r = 0; for(let j = i - 1; j >= 0 && d[j][e.id]; j--) r++; return [e, dc[e.id] * 2 + (r >= 4 ? r * 3 : 0) + (i === 6 && d[5][e.id] ? 2 : 0) - (e.nd && e.nd > dc[e.id] ? 3 * (e.nd - dc[e.id]) / (7 - i) : 0) + ((e.pref.includes(i) || shSoft(e.id, dt[i])) ? 3 : 0) - (shHasAv(e.id, dt[i]) ? 2.5 : 0) + Math.random() * 1.5]; })
-        .sort((a, b) => a[1] - b[1]).slice(0, 2).forEach(([e]) => { dc[e.id]++; d[i][e.id] = 'M'; });
+      em.filter(e => !d[i][e.id] && !(e.nd && dc[e.id] >= e.nd) && !e.unav.includes(i) && !shBlocked(e.id, dt[i]) && Object.keys(SHT).some(t => shOk(e, t, dt[i]))).map(e => { let r = 0; for(let j = i - 1; j >= 0 && d[j][e.id]; j--) r++; return [e, dc[e.id] * 2 + (r >= 4 ? r * 3 : 0) + (i === 6 && d[5][e.id] ? 2 : 0) - (e.nd && e.nd > dc[e.id] ? 3 * (e.nd - dc[e.id]) / (7 - i) : 0) + ((e.pref.includes(i) || shSoft(e.id, dt[i])) ? 3 : 0) - (shHasAv(e.id, dt[i]) ? 2.5 : 0) + Math.random() * 1.5]; })
+        .sort((a, b) => a[1] - b[1]).slice(0, Math.max(0, 2 - Object.keys(d[i]).length)).forEach(([e]) => { dc[e.id]++; d[i][e.id] = 'M'; });
     }
     for(let i = 0; i < 7; i++){
       if(FIX[i]) continue;
       const ids = Object.keys(d[i]); if(!ids.length) continue;
       const cs = (id, t) => shOk(P[id], t, dt[i]) && !(i === 6 && shMor(t) && shEve(d[5][id])) ? (C[id][t] + 1) / (C[id].n + 4) + Math.random() * .05 : 9; let pr = null;
+      if(Object.keys(PIN[i]).length){ const as = {...PIN[i]}; for(const id of ids) if(!as[id]){ let bt = 'M', bc = 1e9; for(const t in SHT){ const c = shUnc({...as, [id]:t}) * 1000 + cs(id, t); if(c < bc){ bc = c; bt = t; } } as[id] = bt; C[id][bt]++; C[id].n++; } d[i] = as; continue; }
       if(ids.length > 1) for(const [p, q] of [['M', 'A'], ['SM', 'SA']]) for(const a of ids) for(const b of ids) if(a !== b){ const c = cs(a, p) + cs(b, q); if(!pr || c < pr.c) pr = {c, a, b, p, q}; }
       const as = {}; if(pr && pr.c < 9){ as[pr.a] = pr.p; as[pr.b] = pr.q; }
       for(const id of ids) if(!as[id]){ let bt = 'M', bc = 99; for(const t in SHT){ const c = cs(id, t); if(c < bc){ bc = c; bt = t; } } as[id] = bt; }
@@ -1384,6 +1388,7 @@ const shDayOpts = (o, id, dt) => { const v = shDayVal(o, id, dt); return `<optio
 function shSetDay(k, i, id, val){
   const dt = shAdd(k, i), cur = shPub(k) || shBlank();
   delete cur[i][id]; if(SHT[val]) cur[i][id] = val;
+  { const w = shGetW(k), pn = shParse(w.pin) || {}, L = (pn[i] || []).filter(x => x !== id); if(SHT[val]) L.push(id); if(L.length) pn[i] = L; else delete pn[i]; w.pin = Object.keys(pn).length ? JSON.stringify(pn) : ''; }
   if(val !== 'lv'){
     S.shreq = S.shreq.filter(r => !(r.e === id && r.date === dt && r.st === 'ok' && (r.t === 'off' || r.t === 'lv')));
     if(val === 'off') S.shreq.push({id:uid(), e:id, date:dt, t:'off', st:'ok', by:who(), at:Date.now()});
